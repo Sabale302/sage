@@ -5,6 +5,12 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **`sage item find --parent N`** lists the open children of N, by id; with `--text` it ranks only those children. Start-work step 1a uses it to list the open User Stories under a Feature (`scripts/sage.js`, `scripts/lib/capture.js`, `workflows/start-work.md`, `references/engine-contract.md`, tests).
+
+### Fixed
+- **`--repo <path>` now also picks the config.** Every command that takes `--repo` reads `<path>/.sage/config.yaml` (or `<path>/sage.config.yaml`). Before, the config came from the current directory, so a call from another folder used the wrong project or none. An explicit `--config` still resolves from the current directory (`scripts/sage.js`, tests).
+
 ### Changed
 - **Ship honours standing approval.** When the user's instructions (for example `CLAUDE.md`) give standing approval for review -> fix -> draft PR, `workflows/ship.md` and `/sage-ship` fix all review findings, push the work branch and create the PR with `--draft` without stops, then report each fix. The default stays "show first, ask" (`workflows/ship.md`, `commands/sage-ship.md`).
 

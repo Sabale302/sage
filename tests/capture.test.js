@@ -494,6 +494,38 @@ test('cli: item add refuses a likely duplicate; item drop previews; item find li
   assert.equal(sage(['item', 'nope', ...base], dir).status, 1);
 });
 
+test('cli: item find --parent lists the open children only; with --text it ranks them', () => {
+  const { dir, base } = cliDir();
+  const kids = sage(['item', 'find', ...base, '--parent', '20', '--format', 'json'], dir);
+  assert.equal(kids.status, 0, kids.stderr);
+  const ids = JSON.parse(kids.stdout).candidates.map((c) => c.id);
+  assert.ok(ids.includes(101) && ids.includes(111), ids.join(','));
+  for (const gone of [104, 112, 115, 110, 117]) assert.ok(!ids.includes(gone), `#${gone} must not be listed`);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+  const md = sage(['item', 'find', ...base, '--parent', '20'], dir);
+  assert.match(md.stdout, /## Open children of #20/);
+  assert.doesNotMatch(md.stdout, /word overlap/);
+  const ranked = sage(['item', 'find', ...base, '--parent', '102', '--text', 'avatar storage migration', '--format', 'json'], dir);
+  assert.equal(ranked.status, 0, ranked.stderr);
+  assert.deepEqual(JSON.parse(ranked.stdout).candidates.map((c) => c.id), [110]);
+  const none = sage(['item', 'find', ...base, '--parent', '110'], dir);
+  assert.match(none.stdout, /#110 has no open children/);
+  const neither = sage(['item', 'find', ...base], dir);
+  assert.equal(neither.status, 1);
+  assert.match(neither.stderr, /--text .* or --parent/);
+});
+
+test('cli: --repo <path> reads <path>/.sage/config.yaml, not the one in the current directory', () => {
+  const { dir, base } = cliDir();
+  fs.mkdirSync(path.join(dir, '.sage'));
+  fs.copyFileSync(path.join(dir, 'cfg.yaml'), path.join(dir, '.sage', 'config.yaml'));
+  const elsewhere = H.tmpDir('sage-capture-cwd-');
+  const noConfig = base.filter((a, i) => a !== '--config' && base[i - 1] !== '--config');
+  const r = sage(['item', 'find', ...noConfig, '--parent', '20', '--format', 'json'], elsewhere);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(JSON.parse(r.stdout).candidates.some((c) => c.id === 101));
+});
+
 test('cli: local-backlog --migrate dry-runs, then links and creates with --execute', () => {
   const { dir, base } = cliDir((snap) => { snap.workItems.find((w) => w.id === 103).tags = ['b-2']; });
   const file = path.join(dir, 'backlog.md');

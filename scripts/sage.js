@@ -81,7 +81,9 @@ Commands:
                                  its localBacklog.ticketTags, create tickets for the rest, propose drift moves.
                                  Writes "ado:" links into the file only with --execute; links to found
                                  tickets also need "links" (or all) in --approve. Safe to re-run
-  item find --text "..."         Open tickets that share words with the text (judge by meaning)
+  item find --text "..." [--parent N]
+  item find --parent N           Open tickets that share words with the text (judge by meaning);
+                                 --parent N keeps only the open children of N
   item add --title ".." --description ".." [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
         [--area "Project\\Area"] New backlog ticket (type from capture.typeByTag; refuses a likely duplicate);
                                  --area overrides capture.areaPath
@@ -145,7 +147,10 @@ function writeFile(file, content) {
 function loadCfg(flags) {
   let loaded;
   try {
-    loaded = loadConfig({ configPath: flags.config });
+    // --repo <path> is the project to work on, so its .sage/config.yaml wins over the one in the current
+    // directory. An explicit --config still resolves from the current directory.
+    const repo = flags.repo && flags.repo !== true ? path.resolve(String(flags.repo)) : undefined;
+    loaded = loadConfig({ configPath: flags.config && flags.config !== true ? path.resolve(String(flags.config)) : flags.config, cwd: repo });
   } catch (e) {
     throw new UsageError(e.message);
   }
@@ -526,9 +531,20 @@ async function cmdItem(flags, sub) {
   };
   let built;
   if (sub === 'find') {
-    if (!flags.text || flags.text === true) throw new UsageError('item find needs --text "what the work is"');
-    report.text = flags.text;
-    report.candidates = capture.findCandidates(flags.text, await openItems(), { isOpen: () => true, cfg: config.capture });
+    const parentId = idFlag(flags, 'parent', false);
+    const hasText = Boolean(flags.text) && flags.text !== true;
+    if (!hasText && !parentId) throw new UsageError('item find needs --text "what the work is" or --parent <id>');
+    let open = await openItems();
+    if (parentId) {
+      report.parentId = parentId;
+      open = open.filter((w) => w.parentId === parentId);
+    }
+    if (hasText) {
+      report.text = flags.text;
+      report.candidates = capture.findCandidates(flags.text, open, { isOpen: () => true, cfg: config.capture });
+    } else {
+      report.candidates = open.sort((x, y) => x.id - y.id).map((w) => ({ id: w.id, type: w.type, state: w.state, title: w.title, similarity: null, url: w.url || null }));
+    }
   } else if (sub === 'add') {
     if (!flags.title) throw new UsageError('item add needs --title "..."');
     const extendId = idFlag(flags, 'extend', false);

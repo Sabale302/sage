@@ -100,7 +100,8 @@ Set in `policies.yaml` → `startWork.approval`:
    If it is not clear whether the work is a Bug or a Task, **ask the user. Do not guess.**
    Tell the user which type you chose and why, in one line; they confirm or change it.
 1a. **Reuse an existing User Story first.** Before you propose a new User Story, list the open User Stories
-   under the matching Feature (area, title words, `b-<id>` tag). If one covers the work, create only a
+   under the matching Feature: `sage item find --parent <feature>` (add `--text "..."` to rank them). Also
+   check the area, title words and `b-<id>` tag. If one covers the work, create only a
    **Task** (or **Bug**) with `--parent <that story>`. Propose a new User Story (plus its child Task) only
    when no existing story fits.
 1b. **Check the Feature state.** Add work under a Feature (or User Story) only if it is not Closed, Resolved

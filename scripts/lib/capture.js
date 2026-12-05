@@ -314,9 +314,10 @@ const STATUS_WORDS = {applied: 'done', 'dry-run': 'would do', 'not-approved': 'w
 function renderItem(r) {
   const L = [];
   if (r.command === 'find') {
-    L.push(`## Open tickets like "${r.text}"`, '');
-    if (!r.candidates.length) L.push('No open ticket shares enough words with this text. Judge by meaning before you add a new one.');
-    for (const c of r.candidates) L.push(`- #${c.id} ${c.type} — ${c.title} (${c.state}, ${Math.round(c.similarity * 100)}% word overlap)`);
+    const under = r.parentId ? ` under #${r.parentId}` : '';
+    L.push(r.text ? `## Open tickets${under} like "${r.text}"` : `## Open children of #${r.parentId}`, '');
+    if (!r.candidates.length) L.push(r.text ? `No open ticket${under} shares enough words with this text. Judge by meaning before you add a new one.` : `#${r.parentId} has no open children.`);
+    for (const c of r.candidates) L.push(`- #${c.id} ${c.type} — ${c.title} (${c.state}${c.similarity == null ? '' : `, ${Math.round(c.similarity * 100)}% word overlap`})`);
     return L.join('\n') + '\n';
   }
   L.push(`## sage item ${r.command}`, '');
