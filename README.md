@@ -167,6 +167,7 @@ Slash commands, with one example each:
 | `/sage finish` | After the PR merged: removes the worktree and branches, pulls the default branch, moves the ticket, updates the wiki | `/sage finish 887` |
 | `/sage pipelines` | CI status: failing and flaky pipelines, failing PR builds; re-runs a pipeline after your approval | `/sage pipelines CI` |
 | `/sage remind` | Short list of what's open for you; `on` / `off` adds or removes the start-of-session reminder | `/sage remind on` |
+| `/sage doctor` | Checks that SAGE works here: Node, git, config, Azure DevOps sign-in and connection | `/sage doctor` |
 
 Engine-only commands (no slash command): `sage wiki-pages [--base <ref>]`, `sage local-backlog`,
 `sage remind [--hook]`, `sage hooks install|uninstall [--user]` — see `references/engine-contract.md`.

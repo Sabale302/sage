@@ -1,13 +1,13 @@
 ---
 name: sage
 description: S.A.G.E. (Scrum Automation & Governance Engine) — intelligent Scrum operations for Azure DevOps (Azure Boards work items, sprints, backlog, Repos, pull requests, Wiki, Azure Pipelines / CI) plus local git. Use when the user asks to audit a sprint, sync tickets with development work, find stale or blocked work items, refine the backlog, update the wiki from code changes, find untracked changes, run a daily standup / Daily Scrum digest, prepare a sprint retrospective, plan a sprint, generate release notes, get a project pulse, check CI pipelines (is the build green, why a build failed, flaky or failing pipelines, failing PR builds, re-run a pipeline), start working on a ticket (pick one of theirs or create one, then assign it, move it to started and create the git branch), ship work (code review, commit, push, raise the pull request with the ticket linked), or finish work after a merge (remove the worktree and branches, pull the default branch, move the ticket, update the wiki). Trigger words: Scrum, sprint, Azure Boards, Azure DevOps, ADO, work item, ticket, backlog, wiki, standup, retrospective, release notes, project pulse, CI, build, pipeline, Azure Pipelines, flaky build, start working on, pick up task, create a ticket and start, raise PR, ship it, PR merged, clean up branch, remove worktree.
-argument-hint: "[start | ship | finish | sync | daily | audit | health | plan-sprint | backlog | code-to-board | retro | pulse | release-notes | wiki | pipelines | remind | review-pr] [args] — or a plain request"
+argument-hint: "[start | ship | finish | sync | daily | audit | health | plan-sprint | backlog | code-to-board | retro | pulse | release-notes | wiki | pipelines | remind | review-pr | doctor] [args] — or a plain request"
 ---
 
 ## Shortcuts (`/sage <name> [args]`)
 
 If the request starts with one of these names — `start`, `ship`, `finish`, `sync`, `daily`, `audit`, `health`, `plan-sprint`,
-`backlog`, `code-to-board`, `retro`, `pulse`, `release-notes`, `wiki`, `pipelines`, `remind`, `review-pr` — read
+`backlog`, `code-to-board`, `retro`, `pulse`, `release-notes`, `wiki`, `pipelines`, `remind`, `review-pr`, `doctor` — read
 `<skill-dir>/commands/sage-<name>.md` and follow it, using the rest of the request as its `$ARGUMENTS`.
 Example: `/sage start 1234` → `commands/sage-start.md` with arguments `1234`. Anything else (or no name):
 follow `commands/sage.md` (route by the intent table below). The arguments are: $ARGUMENTS

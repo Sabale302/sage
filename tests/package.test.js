@@ -49,3 +49,16 @@ test('package: one drop-in sage folder, valid zip, no user data or tests', () =>
   assert.equal(zip['sage/SKILL.md'].toString('utf8'), fs.readFileSync(path.join(H.ROOT, 'SKILL.md'), 'utf8'));
   assert.ok(fs.existsSync(path.join(r.folder, 'sage', 'SKILL.md')), 'unzipped folder is produced too');
 });
+
+test('SKILL.md routes every commands/sage-<name>.md as a /sage <name> shortcut', () => {
+  const skill = fs.readFileSync(path.join(H.ROOT, 'SKILL.md'), 'utf8');
+  const hint = (skill.match(/^argument-hint: "\[([^\]]+)\]/m) || [])[1] || '';
+  const listed = (skill.match(/If the request starts with one of these names — ([\s\S]*?) — read/) || [])[1] || '';
+  const names = fs.readdirSync(path.join(H.ROOT, 'commands'))
+    .map((f) => (f.match(/^sage-(.+)\.md$/) || [])[1]).filter(Boolean);
+  assert.ok(names.includes('doctor'));
+  for (const n of names) {
+    assert.ok(hint.split('|').map((s) => s.trim()).includes(n), `argument-hint lacks ${n}`);
+    assert.ok(listed.includes(`\`${n}\``), `shortcut list lacks ${n}`);
+  }
+});
