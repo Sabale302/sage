@@ -17,7 +17,21 @@ function parentProblem(type, parent, config) {
   return null;
 }
 
+/**
+ * The state check of a parent (the same for item add, start --new and item parent). `category` is the
+ * parent's state category. A Removed parent is always refused; a finished one gives a warning.
+ * @returns {{refused?: string, warning?: string}}
+ */
+function parentStateProblem(parent, category) {
+  if (!parent || parent.readError) return {};
+  if (category === 'Removed') return { refused: `#${parent.id} was removed ("${parent.state}"); pick an open parent.` };
+  if (category === 'Completed' || category === 'Resolved') {
+    return { warning: `#${parent.id} is already finished ("${parent.state}"); new work goes under an open parent` };
+  }
+  return {};
+}
+
 /** True when workItems.parentRule is "refuse": a parent problem stops the create. */
 const parentRefuses = (config) => ((config && config.workItems) || {}).parentRule === 'refuse';
 
-module.exports = { parentProblem, parentRefuses };
+module.exports = { parentProblem, parentStateProblem, parentRefuses };

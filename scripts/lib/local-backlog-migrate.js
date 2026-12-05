@@ -19,6 +19,7 @@ const localBacklog = require('./local-backlog');
 const lbSync = require('./local-backlog-sync');
 const states = require('./states');
 const { renderTags, typeFor, toHtml } = require('./capture');
+const { parentProblem, parentRefuses } = require('./hierarchy');
 
 const MODULE = 'local-backlog-migrate';
 const META_LINE = /^-\s+\*\*[^*]+:\*\*/;
@@ -151,6 +152,12 @@ function planMigration(text, workItems, { config, policies, snap, now = new Date
       out.blocked.push({ ...label, reason: e.message });
       continue;
     }
+    // A migrated ticket has no parent: workItems.requireParent applies here too (refuse = hold the item).
+    const noParent = parentProblem(type, null, config);
+    if (noParent && parentRefuses(config)) {
+      out.blocked.push({ ...label, reason: `${noParent.replace(/ \(pass --parent <id>\)$/, '')}; create it with sage item add --parent <id>, then link it in the file` });
+      continue;
+    }
     const body = itemBody(lines, item);
     const minDesc = (policies && policies.thresholds && policies.thresholds.minDescriptionLength) || 30;
     if (body.length < minDesc) {
@@ -179,6 +186,7 @@ function planMigration(text, workItems, { config, policies, snap, now = new Date
     const key = `create_work_item:${item.id}:${item.slug}`;
     out.createFor.set(key, item);
     const ev = [`${lb.path || 'local backlog'} line ${item.line}: ${item.slug} (${item.id}), tag ${item.tag || 'none'}, status ${item.status || 'none'}`, 'no ticket carries its ticket tags'];
+    if (noParent) ev.push(`warning: ${noParent.replace(/ \(pass --parent <id>\)$/, '')}; add the parent after the create (sage item parent)`);
     F.add({ rule: 'local-item-without-ticket', severity: 'low', title: `${item.id} has no ticket`, evidence: ev, automatable: true, confidence: 1,
       data: { localId: item.id, line: item.line },
       proposedActions: [makeAction({ type: 'create_work_item', payload, evidence: ev, confidence: 1, reason: `ticket for ${item.id}${payload.state ? ` (${item.status})` : ''}`, idempotencyKey: key })] });

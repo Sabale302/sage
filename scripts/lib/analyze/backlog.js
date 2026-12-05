@@ -156,10 +156,16 @@ function analyze(snapshot, { config, policies }) {
     behind.get(parent.id).children.push(child);
   }
   for (const { parent, children } of behind.values()) {
-    F.add({ rule: 'parent-behind-child', severity: 'low', title: `${wiLabel(parent)} is ${parent.state} but its children already started`,
+    // All children finished: the parent may be done too, so "move it to started" would be the wrong advice.
+    const allDone = children.every((c) => S.isDone(c));
+    F.add({ rule: 'parent-behind-child', severity: 'low',
+      title: `${wiLabel(parent)} is ${parent.state} but its children are ${allDone ? 'done' : 'in progress or done'}`,
       workItemIds: [parent.id, ...children.map((c) => c.id)], source: 'azure-boards',
       evidence: children.map((c) => `child ${wiLabel(c)} is ${c.state}`),
-      recommendation: `Move ${wiLabel(parent)} to its started state (workItems.transitions.workStarted).`, confidence: 1 });
+      recommendation: allDone
+        ? `All the children of ${wiLabel(parent)} are done: check if it has more work. If not, close it; if yes, move it to its started state.`
+        : `Move ${wiLabel(parent)} to its started state (workItems.transitions.workStarted).`,
+      confidence: 1 });
   }
   if (snapshot.workItems && snapshot.workItems.some((w) => w.parentId && !wiMap.has(w.parentId))) {
     gaps.push('some parent work items were not in the snapshot — their hierarchy was not validated');

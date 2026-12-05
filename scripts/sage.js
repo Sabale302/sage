@@ -535,6 +535,9 @@ async function cmdItem(flags, sub) {
     const related = idList(flags, 'related');
     const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related,
       parentId: idFlag(flags, 'parent', false), extendId, areaPath: areaFlag(flags) };
+    if (extendId && draft.parentId) {
+      throw new UsageError(`--parent does not work with --extend (an extend only adds a comment). To move #${extendId}, run: sage item parent --id ${extendId} --parent ${draft.parentId}`);
+    }
     if (extendId) {
       const [ext] = await fetch([extendId]);
       draft.extendItem = ext;
@@ -547,7 +550,7 @@ async function cmdItem(flags, sub) {
     } catch (e) {
       throw new UsageError(e.message);
     }
-    if (!extendId) {
+    if (!extendId && !built.refused) {
       const open = await openItems();
       report.candidates = capture.findCandidates(`${draft.title} ${draft.description}`, open, { isOpen: () => true, cfg: { ...config.capture, findLimit: 5 } });
       const dups = findDuplicates(draft.title, open, policies);
@@ -569,15 +572,25 @@ async function cmdItem(flags, sub) {
     report.items = [short(wi), short(parent)];
     const old = wi.parentId && wi.parentId !== parentId ? (await adapter.getWorkItems([wi.parentId]))[0] : null;
     if (old) report.items.push({ ...short(old), title: `${old.title} (old parent)` });
-    // The ids above the new parent, for the loop check (stops at a missing item or after 20 levels).
+    // The ids above the new parent, for the loop check. A walk that stops early (an ancestor that cannot be
+    // read, or more than 20 levels) is reported as incomplete, never as "no loop".
     const parentChain = [];
-    for (let up = parent.parentId; up && parentChain.length < 20 && !parentChain.includes(up); ) {
+    let chainIncomplete = false;
+    for (let up = parent.parentId; up && !parentChain.includes(up); ) {
+      if (parentChain.length >= 20) {
+        chainIncomplete = true;
+        break;
+      }
       parentChain.push(up);
       if (up === id) break;
       const [next] = await adapter.getWorkItems([up]);
-      up = next ? next.parentId : null;
+      if (!next) {
+        chainIncomplete = true;
+        break;
+      }
+      up = next.parentId;
     }
-    built = capture.buildParentPlan(wi, parent, { ...opts, parentChain });
+    built = capture.buildParentPlan(wi, parent, { ...opts, parentChain, chainIncomplete });
   } else {
     const keepId = idFlag(flags, 'keep');
     const folded = idList(flags, 'ids');

@@ -16,7 +16,7 @@ const conventional = require('./conventional');
 const gitBranch = require('./git-branch');
 const { escapeHtml, isBlank, textSimilarity } = require('./util');
 const { acFormatProblem } = require('./quality');
-const { parentProblem, parentRefuses } = require('./hierarchy');
+const { parentProblem, parentStateProblem, parentRefuses } = require('./hierarchy');
 const localBacklog = require('./local-backlog');
 const fs = require('fs');
 const path = require('path');
@@ -225,9 +225,13 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   const sw = config.startWork || {};
   if (sw.moveToCurrentSprint !== false && !noSprint && ctx.iteration && ctx.iteration.path) fields['System.IterationPath'] = ctx.iteration.path;
   if (areaPath) fields['System.AreaPath'] = areaPath;
-  const problem = parentProblem(type, parentId ? draft.parentItem || { id: parentId } : null, config);
+  const parent = parentId ? draft.parentItem || { id: parentId } : null;
+  const problem = parentProblem(type, parent, config);
   if (problem && parentRefuses(config)) throw Object.assign(new Error(problem), { parentRefused: true });
   if (problem) warnings.push(problem);
+  const parentState = parent && parent.state ? parentStateProblem(parent, states.categoryOf(parent.state, parent.type, ctx.snap, config)) : {};
+  if (parentState.refused) throw Object.assign(new Error(parentState.refused), { parentRefused: true });
+  if (parentState.warning) warnings.push(parentState.warning);
 
   const action = makeAction({
     type: 'create_work_item',
@@ -271,9 +275,14 @@ async function startWork({ adapter, config, policies, snapshot = {}, id = null, 
 
   if (draft) {
     if (draft.parentId && !draft.parentItem) {
-      // A failed read is kept as a readError, so the parent check reports it instead of passing it.
-      draft.parentItem = await adapter.getWorkItem(Number(draft.parentId))
-        .catch((e) => ({ id: Number(draft.parentId), type: null, readError: (e && e.message) || 'read failed' }));
+      // A missing parent is kept as a readError, so the parent check reports it instead of passing it.
+      // Any other error (sign-in, timeout) propagates, so the real cause shows.
+      // A copy, so the caller's draft is not changed (a reused draft would keep a stale parent).
+      const pid = Number(draft.parentId);
+      draft = { ...draft, parentItem: await adapter.getWorkItem(pid).catch((e) => {
+        if (e && e.status === 404) return { id: pid, type: null, readError: `work item ${pid} does not exist` };
+        throw e;
+      }) };
     }
     let built;
     try {

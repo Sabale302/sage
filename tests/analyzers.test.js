@@ -131,6 +131,18 @@ test('backlog: parent-behind-child flags a Proposed parent of started or finishe
   assert.ok(f.workItemIds.includes(101) && f.workItemIds.includes(104), 'started and finished children are listed');
   for (const id of [107, 103, 115]) assert.ok(!f.workItemIds.includes(id), `#${id} (Proposed or Removed) is not listed`);
   assert.equal(H.findRule(backlog.analyze(s, H.ctx()), 'parent-behind-child', 10).length, 0, 'an In Progress Epic is fine');
+  assert.match(f.title, /children are in progress or done/);
+  assert.match(f.recommendation, /Move .* to its started state/);
+});
+
+test('backlog: parent-behind-child with only finished children does not say "started"', () => {
+  const s = H.snapshot();
+  s.workItems.find((w) => w.id === 20).state = 'New';
+  for (const w of s.workItems.filter((x) => x.parentId === 20 && !['New', 'Removed'].includes(x.state))) w.state = 'Done';
+  const [f] = H.findRule(backlog.analyze(s, H.ctx()), 'parent-behind-child', 20);
+  assert.ok(f);
+  assert.match(f.title, /children are done/);
+  assert.match(f.recommendation, /close it/);
 });
 
 test('backlog: missing-priority proposes a value only from parent evidence', () => {

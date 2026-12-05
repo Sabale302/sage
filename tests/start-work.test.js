@@ -323,12 +323,29 @@ test('create: parentRule warn warns, refuse stops a missing or wrong-type parent
   }
 });
 
+test('create: a Removed parent is refused, a finished one warns; a sign-in error is not a parent problem', async () => {
+  const s = setup();
+  const removed = await run(s, { draft: { ...DRAFT, parentId: 115 }, opts: { execute: true, approve: 'all' } });
+  assert.match(removed.refused, /#115 was removed/);
+  assert.deepEqual(s.adapter.writes, []);
+  const finished = await run(s, { draft: { ...DRAFT, parentId: 104 } });
+  assert.ok(finished.plan);
+  assert.match(finished.warnings.join('\n'), /#104 is already finished/);
+  // Not found: a short message, no request URL.
+  const missing = await run(setup({ config: { workItems: { requireParent: ['Task'], parentRule: 'refuse' } } }), { draft: { ...DRAFT, parentId: 99999 } });
+  assert.match(missing.refused, /parent #99999 could not be read \(work item 99999 does not exist\)/);
+  // Any other read error (expired PAT, timeout) propagates, so the real cause shows.
+  const s401 = setup();
+  s401.adapter.getWorkItem = async () => { throw Object.assign(new Error('GET .../workitems/103 failed with HTTP 401'), { status: 401 }); };
+  await assert.rejects(run(s401, { draft: { ...DRAFT } }), /HTTP 401/);
+});
+
 test('create: refuse fails closed on an unreadable or untyped parent; the refusal is a report, also in JSON', async () => {
   const refuse = { workItems: { requireParent: ['Feature', 'User Story', 'Task', 'Bug'], parentRule: 'refuse' } };
   // A parent that cannot be read (here: does not exist) stops the create in refuse mode. Nothing is written.
   const s = setup({ config: refuse });
-  // parentItem: undefined, because startWork caches the parent on the draft and DRAFT is shared.
-  const r = await run(s, { draft: { ...DRAFT, parentId: 99999, parentItem: undefined }, opts: { execute: true, approve: 'all' } });
+  const r = await run(s, { draft: { ...DRAFT, parentId: 99999 }, opts: { execute: true, approve: 'all' } });
+  assert.equal(DRAFT.parentItem, undefined, 'startWork does not change the caller\'s draft');
   assert.equal(r.mode, 'create');
   assert.equal(r.plan, null);
   assert.match(r.refused, /parent #99999 could not be read \(.+\); Task needs a parent of type/);

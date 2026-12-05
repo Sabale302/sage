@@ -5,6 +5,18 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.3] — 2026-12-05
+
+### Fixed
+- **`sage local-backlog --migrate` honours `workItems.requireParent`.** A migrated ticket has no parent, so with `parentRule: refuse` the item is held back (blocked, with the next step); with `warn` the create carries a warning in its evidence. Before, migrate created parentless tickets in a repo that refuses them (`scripts/lib/local-backlog-migrate.js`, `references/engine-contract.md`, `references/work-item-rules.md`, tests).
+- **A Removed parent is refused and a finished parent warns, on every path.** `sage item add --parent` and `sage start --new --parent` now use the same state check as `sage item parent` (`parentStateProblem` in `scripts/lib/hierarchy.js`, `scripts/lib/capture.js`, `scripts/lib/start-work.js`, tests).
+- **A refused `sage item add` is a "Stopped" report** (exit 1, `refused` in JSON), the same as `sage start --new`. Before, it was a usage error with no JSON (`scripts/lib/capture.js`, `scripts/sage.js`, tests).
+- **The `sage item parent` loop check no longer passes when it cannot finish.** A walk that stops at an unreadable ancestor or after 20 levels gives a warning, or a refusal with `parentRule: refuse` (`scripts/lib/capture.js`, `scripts/sage.js`, tests).
+- **`sage item add --extend N --parent M` stops** with a usage error that names `sage item parent`. Before, `--parent` was dropped with no message (`scripts/sage.js`, tests).
+- **`parent-behind-child` text:** "children are in progress or done"; when all the children are done, the advice is to check the parent and close it if it has no more work (`scripts/lib/analyze/backlog.js`, `references/audit-rules.md`, tests).
+- **Only a missing parent is a parent problem.** `sage start --new --parent N` turns a 404 into "work item N does not exist" (no request URL). A sign-in error or a timeout now shows as itself, not as a wrong parent (`scripts/lib/start-work.js`, tests).
+- **`startWork` no longer changes the caller's draft.** It cached the parent on the draft, so a reused draft kept a stale parent (`scripts/lib/start-work.js`, tests).
+
 ## [1.6.2] — 2026-12-05
 
 ### Fixed

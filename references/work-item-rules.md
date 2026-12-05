@@ -108,7 +108,9 @@ Bugs may sit under a Feature or a requirement type (depends on team "bugs as req
 `workItems.requireParent` lists types that must have a parent (default: the requirement types). Adapt
 `workItems.types` and `hierarchy` for custom processes. `workItems.parentRule` says what a missing parent,
 or a parent of a type that `hierarchy` does not allow, does when SAGE creates a ticket (`sage start --new`,
-`sage item add`): `warn` (default) shows a warning, `refuse` stops the create. Example of a full chain
+`sage item add`, `sage local-backlog --migrate`): `warn` (default) shows a warning, `refuse` stops the
+create (a "Stopped" report, exit 1; migrate holds the item back). A Removed parent is always refused; a
+finished parent gives a warning. Example of a full chain
 Epic → Feature → User Story → Task: `requireParent: [Feature, User Story, Task, Bug]`, `parentRule: refuse`.
 
 ## Quality rules (backlog readiness)

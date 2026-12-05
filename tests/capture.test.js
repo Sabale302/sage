@@ -138,12 +138,41 @@ test('item add: parentRule warn warns, refuse stops a missing or wrong-type pare
   assert.match(CAP.buildAddPlan(d, s.opts).warnings.join('\n'), /Product Backlog Item needs a parent of type Feature/);
   const wi = { ...s.opts.config.workItems, requireParent: ['Feature', 'Product Backlog Item', 'Task', 'Bug'], parentRule: 'refuse' };
   const strict = { ...s.opts, config: { ...s.opts.config, workItems: wi } };
-  assert.throws(() => CAP.buildAddPlan(d, strict), /Product Backlog Item needs a parent of type Feature \(pass --parent <id>\)/);
-  assert.throws(() => CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Epic' } }, strict), /parent #7 has type Epic/);
-  assert.throws(() => CAP.buildAddPlan({ ...d, wiType: 'Feature', tag: null }, strict), /Feature needs a parent of type Epic/);
+  // A refusal is a report ({refused}, exit 1), not a throw (a throw becomes a usage error, exit 2).
+  const noParent = CAP.buildAddPlan(d, strict);
+  assert.match(noParent.refused, /Product Backlog Item needs a parent of type Feature \(pass --parent <id>\)/);
+  assert.equal(noParent.plan, null);
+  assert.match(CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Epic' } }, strict).refused, /parent #7 has type Epic/);
+  assert.match(CAP.buildAddPlan({ ...d, wiType: 'Feature', tag: null }, strict).refused, /Feature needs a parent of type Epic/);
   const ok = CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Feature' } }, strict);
   assert.equal(ok.plan.actions[0].payload.parentId, 7);
   assert.deepEqual(ok.warnings, []);
+});
+
+test('item add: a Removed parent is refused, a finished parent warns (same as item parent)', () => {
+  const s = setup();
+  const d = { tag: 'chore', title: 'Rotate the keys', description: 'Rotate the signing keys before they expire next month.' };
+  assert.match(CAP.buildAddPlan({ ...d, parentId: 115, parentItem: wi(s, 115) }, s.opts).refused, /#115 was removed/);
+  const done = CAP.buildAddPlan({ ...d, parentId: 104, parentItem: wi(s, 104) }, s.opts);
+  assert.ok(done.plan);
+  assert.match(done.warnings.join('\n'), /#104 is already finished/);
+});
+
+test('cli: item add parent refusal is a Stopped report with exit 1 and JSON; --parent with --extend stops', () => {
+  const { dir, base } = cliDir();
+  const cfgPath = path.join(dir, 'cfg.yaml');
+  fs.writeFileSync(cfgPath, fs.readFileSync(cfgPath, 'utf8').replace(/workItems:\r?\n/, 'workItems:\n  parentRule: refuse\n  requireParent: [Task]\n'));
+  const add = ['item', 'add', ...base, '--title', 'Rotate the keys', '--description', 'Rotate the signing keys before they expire next month.', '--wi-type', 'Task'];
+  const text = sage(add, dir);
+  assert.equal(text.status, 1, text.stderr);
+  assert.match(text.stdout, /\*\*Stopped:\*\* Task needs a parent/);
+  const json = sage([...add, '--format', 'json'], dir);
+  assert.equal(json.status, 1, json.stderr);
+  assert.match(JSON.parse(json.stdout).refused, /Task needs a parent/);
+  const ext = sage(['item', 'add', ...base, '--title', 'More detail', '--extend', '103', '--parent', '101'], dir);
+  assert.equal(ext.status, 1);
+  assert.match(ext.stderr, /--parent does not work with --extend.*sage item parent --id 103 --parent 101/);
+  assert.equal(ext.stdout, '', 'a usage error, no report');
 });
 
 test('item add --extend: comment + related links, no create', () => {
@@ -224,6 +253,11 @@ test('item parent: refuses a loop; setParent refuses a parent that changed after
   // #102 sits under #20 (and #20 under #10): #102 or #10's child chain cannot become the parent of #20.
   assert.match(CAP.buildParentPlan(wi(s, 20), wi(s, 102), { ...s.opts, parentChain: [20, 10] }).refused, /#102 sits under #20; .* would make a loop/);
   assert.equal(CAP.buildParentPlan(wi(s, 111), wi(s, 102), { ...s.opts, parentChain: [20, 10] }).refused, undefined);
+  // A walk that stopped early is not "no loop": warn, or refuse with parentRule refuse.
+  const partial = { ...s.opts, parentChain: [20], chainIncomplete: true };
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 102), partial).warnings.join('\n'), /loop check could not read every ticket above #102/);
+  const strict = { ...partial, config: { ...s.opts.config, workItems: { ...s.opts.config.workItems, parentRule: 'refuse' } } };
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 102), strict).refused, /a parent loop is not ruled out/);
   // The adapter checks the planned old parent against its own read.
   await assert.rejects(s.adapter.setParent(111, 102, 999), /parent of #111 changed since the plan \(now #20, planned #999\)/);
   assert.equal(live(s, 111).parentId, 20, 'nothing changed');
@@ -333,6 +367,19 @@ test('migrate: links by tag, group root, strict duplicate ids, creates, drift', 
   assert.match(txt, /10 item\(s\): 1 already linked, 6 matched/);
   assert.match(txt, /Ambiguous/);
   assert.match(txt, /Would write 7/);
+});
+
+test('migrate: requireParent applies (refuse holds the item back, warn adds evidence)', () => {
+  const s = migSetup();
+  const lone = '## lone  <!-- id: b-88 -->\n- **status:** open\n- **tag:** chore\n\nRotate the signing keys before they expire next month.\n';
+  const strict = { ...s.opts, config: { ...s.opts.config, workItems: { ...s.opts.config.workItems, requireParent: ['Task'], parentRule: 'refuse' } } };
+  const held = MIG.planMigration(lone, s.snapshot.workItems, strict);
+  assert.equal(held.plan.actions.filter((a) => a.type === 'create_work_item').length, 0);
+  assert.match(held.blocked.map((b) => b.reason).join('\n'), /Task needs a parent of type .*; create it with sage item add --parent <id>/);
+  const warn = { ...strict, config: { ...strict.config, workItems: { ...strict.config.workItems, parentRule: 'warn' } } };
+  const created = MIG.planMigration(lone, s.snapshot.workItems, warn).plan.actions.filter((a) => a.type === 'create_work_item');
+  assert.equal(created.length, 1);
+  assert.match(created[0].evidence.join('\n'), /warning: Task needs a parent of type .*; add the parent after the create/);
 });
 
 test('migrate: a ticket claimed by two items is ambiguous; dropped needs the temporary policy', () => {

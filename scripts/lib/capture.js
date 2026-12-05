@@ -18,7 +18,7 @@
 const { makeAction } = require('./analyze/findings');
 const { buildPlan } = require('./plan');
 const states = require('./states');
-const { parentProblem, parentRefuses } = require('./hierarchy');
+const { parentProblem, parentStateProblem, parentRefuses } = require('./hierarchy');
 const { escapeHtml, stripHtml, textSimilarity, truncate, isoDate, shortHash } = require('./util');
 
 const MAX_PROJECT_ITEMS = 5000;
@@ -167,8 +167,12 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
       'If the work is not clear, ask the user — do not invent one.');
   }
   const type = typeFor(draft.tag, draft.wiType, cap);
-  const problem = parentProblem(type, draft.parentId ? draft.parentItem || { id: draft.parentId } : null, config);
-  if (problem && parentRefuses(config)) throw new Error(problem);
+  const parent = draft.parentId ? draft.parentItem || { id: draft.parentId } : null;
+  const problem = parentProblem(type, parent, config);
+  // A refusal is a normal "Stopped" report (exit 1, also for --format json), not a usage error.
+  if (problem && parentRefuses(config)) return { refused: problem, plan: null, type, warnings: [] };
+  const parentState = parent && parent.state ? parentStateProblem(parent, states.categoryOf(parent.state, parent.type, snap, config)) : {};
+  if (parentState.refused) return { refused: parentState.refused, plan: null, type, warnings: [] };
   const fields = { 'System.Title': title, 'System.Description': toHtml(description) };
   const tags = renderTags(cap.tags || [], { tag: draft.tag });
   if (tags.length) fields['System.Tags'] = tags.join('; ');
@@ -182,7 +186,7 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
   const action = makeAction({ type: 'create_work_item', payload, evidence: [`requested by the developer: "${title}"${draft.tag ? ` (tag ${draft.tag})` : ''}`],
     confidence: 1, reason: 'new backlog item' });
-  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: problem ? [problem] : [] };
+  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning].filter(Boolean) };
 }
 
 /** A ticket that is already finished or removed cannot be done, dropped or merged. */
@@ -280,17 +284,20 @@ function buildMergePlan(keep, folded, { config, policies, snap, now = new Date()
  * `item parent`: make `parent` the parent of `wi` (one add_link of kind parent; the executor replaces the old
  * parent link in the same update). The type check of workItems.hierarchy applies, as in `item add`.
  */
-function buildParentPlan(wi, parent, { config, policies, snap, now = new Date(), parentChain = [] }) {
+function buildParentPlan(wi, parent, { config, policies, snap, now = new Date(), parentChain = [], chainIncomplete = false }) {
   if (wi.id === parent.id) throw new Error(`#${wi.id} cannot be its own parent`);
   if (wi.parentId === parent.id) return { refused: `#${parent.id} is already the parent of #${wi.id}.` };
   // parentChain: the ids above `parent` (its parent, grandparent, ...). #wi among them would make a loop.
   if (parentChain.includes(wi.id)) return { refused: `#${parent.id} sits under #${wi.id}; making it the parent of #${wi.id} would make a loop.` };
+  // The walk up stopped early (an ancestor could not be read, or too many levels): the loop check is not complete.
+  const loopUnknown = chainIncomplete ? `the loop check could not read every ticket above #${parent.id}, so a parent loop is not ruled out` : null;
+  if (loopUnknown && parentRefuses(config)) return { refused: loopUnknown };
   const cat = (w) => states.categoryOf(w.state, w.type, snap, config);
-  if (cat(parent) === 'Removed') return { refused: `#${parent.id} was removed ("${parent.state}"); pick an open parent.` };
+  const parentState = parentStateProblem(parent, cat(parent));
+  if (parentState.refused) return { refused: parentState.refused };
   const problem = parentProblem(wi.type, parent, config);
   if (problem && parentRefuses(config)) return { refused: problem };
-  const warnings = problem ? [problem] : [];
-  if (['Completed', 'Resolved'].includes(cat(parent))) warnings.push(`#${parent.id} is already finished ("${parent.state}"); new work goes under an open parent`);
+  const warnings = [problem, loopUnknown, parentState.warning].filter(Boolean);
   if (cat(parent) === 'Proposed' && !['Proposed', 'Removed'].includes(cat(wi))) {
     warnings.push(`#${parent.id} is still "${parent.state}" while #${wi.id} is "${wi.state}": move #${parent.id} to its started state too`);
   }
