@@ -5,6 +5,9 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **`/sage finish` step 5 reads the repo rules too:** a post-merge step can be in a rule that `CLAUDE.md` only names (for example "put the pushed wiki page URLs in a PR comment"). Before, step 5 read only `CLAUDE.md` and the project skills, so it missed such steps (`workflows/finish-work.md`).
+
 ## [1.5.6] — 2026-12-05
 
 ### Added

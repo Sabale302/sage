@@ -65,7 +65,9 @@ in and do not edit the file yourself; else edit the status line in the file. The
 ## 5. Repo's own post-merge steps
 
 If the repo's `CLAUDE.md` or its project skills name steps for after a merge (for example a reconcile of a
-decision log or a changelog), offer them by name. Do not run steps the user has not seen.
+decision log or a changelog), offer them by name. Also read the rules that `CLAUDE.md` names for the merge
+or the wiki: their steps count too (for example "put the pushed wiki page URLs in a PR comment"). Do not
+run steps the user has not seen.
 
 ## Output template
 
