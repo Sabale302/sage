@@ -53,6 +53,13 @@ evidence:
 protected:
   neverModifyFields: [System.Id, System.CreatedBy, System.CreatedDate, System.Rev]
   neverTransitionTo: [Removed]
+  # Exceptions per plan module; each move still needs approval of its action id. A dropped or merged backlog
+  # item is "removed" by meaning. Keep block style (the reader does not read { a: b }).
+  allowTransitionTo:
+    backlog-drop:
+      - Removed
+    backlog-merge:
+      - Removed
   neverDelete: true
 
 # "sage start": starting work on your own ticket goes through without a prompt;

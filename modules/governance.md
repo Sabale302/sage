@@ -27,6 +27,7 @@ audit trail, and support rollback.
 | `evidence.contextualMinSimilarity` | `0.3` | Below → not even suggested |
 | `protected.neverModifyFields` | Id, CreatedBy, CreatedDate, Rev | Never written |
 | `protected.neverTransitionTo` | `[Removed]` | States never written |
+| `protected.allowTransitionTo` | `backlog-drop`, `backlog-merge` → `[Removed]` | Exceptions per plan module; each move still needs approval of its action id. Add `local-backlog-migrate` only in a temporary policies file for a migration run. A policies file that sets this map replaces the defaults (list every module you want). `sage apply --plan` never uses these exceptions |
 | `protected.neverDelete` | `true` | SAGE has no delete operation |
 
 ## Approval matrix
@@ -58,7 +59,10 @@ SAGE never deletes, so every change is reversible by hand:
 - **State / fields** – the work item History tab shows previous values; restore them (or ask SAGE to propose
   an `update_fields`/`update_state` back, with approval).
 - **Link** – remove the link in the item's Links tab.
-- **Created item** – move it to the process's removed state manually (SAGE won't do it) or reuse it.
+- **Created item** – reuse it, or remove it with `sage item drop --id N --reason "..."` (with approval), or
+  move it to the process's removed state by hand.
+- **Dropped or merged item** – move it back to an open state by hand (SAGE never moves a ticket out of the
+  removed state). The reason or "Merged into #N" comment shows why it was removed.
 - **Wiki page** – page history → revert to the previous revision; git-wiki → `git revert <commit>`.
 - **Queued pipeline run** – nothing to undo in the code; cancel the run by hand in Azure Pipelines if it was
   not wanted (SAGE never cancels runs).

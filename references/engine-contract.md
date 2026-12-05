@@ -121,7 +121,9 @@ Every analyzer returns `{ findings: Finding[], metrics: object, gaps: string[] }
     // add_comment:      { "html": "<p>...</p>" }
     // update_state:     { "from": "Committed", "to": "Done", "expectedRev": 7 }
     // update_fields:    { "fields": { "System.Tags": "a; b" }, "expectedRev": 7 }
-    // create_work_item: { "type": "Task", "fields": { "System.Title": "..." }, "parentId": 50 }
+    // create_work_item: { "type": "Task", "fields": { "System.Title": "..." }, "parentId": 50,
+    //                     "state": "Closed|null", "relations": [{ "kind": "related", "targetId": 12 }] }
+    //                     (state: create, then move; relations: links added with the create)
     // add_link:         { "kind": "parent|related|predecessor|successor|pullRequest", "targetId": 50, "prId": 42 }
     // update_wiki:      { "path": "/Setup", "content": "full new markdown", "eTag": "\"...\"", "summary": "what changed" }
     // queue_pipeline_run: { "definitionId": 12, "definitionName": "CI", "sourceBranch": "refs/heads/main", "sourceVersion": "<sha>|null" }
@@ -139,7 +141,9 @@ Every analyzer returns `{ findings: Finding[], metrics: object, gaps: string[] }
 Executor guarantees (`scripts/lib/execute.js`): dry-run unless `--execute`; only actions whose id is in
 `--approve` (or `approval=auto` and confidence >= `autoApproveMinConfidence`) run; `approval=never` never runs;
 mode `read-only` refuses all writes; re-reads the work item first (rev/state drift => skip); comment dedupe
-against live comments; never writes a state outside verified process states or in `protected.neverTransitionTo`;
+against live comments; never writes a state outside verified process states or in `protected.neverTransitionTo`,
+unless `protected.allowTransitionTo[<plan module>]` lists that state (defaults: `backlog-drop` and
+`backlog-merge` → `Removed`; the check uses the plan's `module`, also for `create_work_item.payload.state`);
 never deletes; verifies every write by reading back; appends JSONL to `.sage/logs/actions.jsonl`.
 `queue_pipeline_run`: `sourceBranch` must be `refs/heads/...` and `definitionId` a positive integer (else skipped);
 skipped when a run of that pipeline on that branch is queued or running, or when the newest completed run on
@@ -165,7 +169,7 @@ canceled, deleted or edited.
 | `daily [--hours 24]` | Daily scrum digest | no |
 | `plan-sprint` | Sprint planning data pack | no |
 | `pipelines` | CI pipelines: broken default branch, repeated failures, flaky runs, failing PR builds, PRs with no completed build, done items with a failing build, stuck runs, slowdowns; may propose `queue_pipeline_run` | no |
-| `apply --plan <file> [--approve A-001,A-002 \| --approve all] [--execute]` | Execute approved actions | **only with --execute** |
+| `apply --plan <file> [--approve A-001,A-002 \| --approve all] [--execute]` | Execute approved actions. Never uses a `protected.allowTransitionTo` exception (the plan file is not trusted) | **only with --execute** |
 | `comment --id N --text "..." [--execute]` | One-off evidence comment with dedupe | **only with --execute** |
 | `run-pipeline --definition <id> [--branch main] [--commit <sha>] [--execute]` | Queue one pipeline run (branch default = default branch, normalized to `refs/heads/...`); one-action plan, preview without `--execute` | **only with --execute** |
 | `start [--all-sprints]` | List my open tickets (current sprint) | no |
@@ -176,8 +180,18 @@ canceled, deleted or edited.
 | `wiki-template --page <path> [--format json]` | Seed for a new page from `wiki.pageTemplate` → `{page, title, file, exists, order: {file, name, listed}, content, warnings}` (`file`/`order` null without `wiki.localPath`); writes nothing | no |
 | `local-backlog [--format json]` | Compare `localBacklog.path` with tickets → `{unlinked, missing, mismatches, linked}` | no |
 | `local-backlog --sync [--local-id <id>] [--plan-out f] [--approve A-001\|all] [--execute]` | Plan `update_state` actions file → board: `inProgressStatuses` + ticket Proposed → workStarted; `doneStatuses` + ticket open → completion state (`qaSignOff`); `droppedStatuses` → Removed (skipped while `protected.neverTransitionTo` has it). Never moves a ticket back. JSON adds `{sync: {blocked, unchanged}, plan, execution}` | **only with --execute + --approve** |
+| `local-backlog --migrate [--local-id <id>] [--plan-out f] [--approve A-001,links\|all] [--execute]` | One-time move of the file to the board (plan module `local-backlog-migrate`): link each unlinked item to the ticket that carries `localBacklog.ticketTags` (first tag required, the rest narrow; a Story with child Tasks counts once, by its root); create a ticket for the rest (`capture.typeByTag`, `migrateTags`, state from the item's status, `done` honours `qaSignOff`; blocked when the description is shorter than `minDescriptionLength`); propose file-ahead state moves. Board-ahead drift is reported only. Writes `ado:` links for created tickets only with `--execute`; links to tickets found by tag also need `links` (or `all`) in `--approve`. Reads at most 5000 tickets, newest first (warning when capped); re-runs skip linked items. JSON: `{path, items, alreadyLinked, matched, ambiguous, blocked, boardAhead, plan, execution, links}` | **only with --execute + --approve**; links to found tickets need `--approve links` or `all` |
+| `item find --text "..."` | Open tickets ranked by word overlap with the text (`capture.findLimit`, `capture.findMinSimilarity`); judge by meaning | no |
+| `item add --title ".." [--description ..] [--tag t \| --wi-type T] [--related 1,2] [--parent N] [--force]` | Plan module `backlog-add`: `create_work_item` (type from `capture.typeByTag` / `defaultType`, `capture.tags`, `iterationPath`, `areaPath`, `related` relations). Refused when an open ticket has a similar title, unless `--force` | **only with --execute + --approve** |
+| `item add --extend N --title ".." [--description ..] [--related 1,2]` | Plan module `backlog-add`: dated comment on #N + `related` links; no new ticket | **only with --execute + --approve** |
+| `item done --id N [--note ".."]` | Plan module `backlog-done`: outcome comment + completion state (`qaSignOff`). Refused for a finished or removed ticket | **only with --execute + --approve** |
+| `item drop --id N --reason ".."` | Plan module `backlog-drop`: reason comment + removed state (allowed by `allowTransitionTo`). Reason required | **only with --execute + --approve** |
+| `item merge --keep N --ids A,B` | Plan module `backlog-merge`: on N, one comment that copies the title and description of A, B + `related` links; on A, B: "Merged into #N" + removed state | **only with --execute + --approve** |
 | `remind [--hook]` | Reminders: ticket of the current branch, my open tickets, merged-but-not-done, open PR. `--hook`: one short line, time-limited, always exit 0 | no |
 | `hooks install\|uninstall [--user] [--repo path]` | Add/remove a Claude Code `SessionStart` hook running `remind --hook` in `<repo>/.claude/settings.json` (or `~/.claude/settings.json` with `--user`); never overwrites unreadable JSON | local file |
+
+`item` flags: `--approve`, `--execute`, `--plan-out <file>`, `--format json` → `{command, warnings, candidates,
+items, refused, plan, execution}`. Exit: 1 refused/usage, 2 a write failed or no Azure DevOps.
 
 `start` config (`config.startWork`): `branchTemplate` (default `{dev}/{type}/{id}-{slug}`), `devName`,
 `slugMaxLength`, `typeByWorkItemType` (default `Bug: fix`), `defaultType` (`feat`), `createBranch`, `fetchBase`,

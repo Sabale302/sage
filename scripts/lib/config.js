@@ -101,6 +101,24 @@ const DEFAULT_CONFIG = {
     droppedStatuses: ['dropped'],
     // Optional command that marks a local item done (e.g. "/backlog done {id}"); finish offers it instead of editing the file.
     doneCommand: null,
+    // `local-backlog --migrate`: the item's tag line (group: tag list; the first word is used).
+    tagLine: '^-\\s+\\*\\*tags?:\\*\\*\\s*(.+)',
+    // Ticket tags that identify an item's ticket, e.g. ['{id}', 'bnk:{slug}']. The first one is required; the
+    // others only narrow a match when 2+ tickets carry the first. The default matches migrateTags, so a re-run
+    // finds the tickets an earlier run created. [] = migrate creates a ticket for every unlinked item.
+    ticketTags: ['{id}'],
+    // Tags put on tickets that migrate creates ({id}, {slug}, {tag}), e.g. ['{id}', 'imported', 'tag:{tag}'].
+    migrateTags: ['{id}'],
+  },
+  // Backlog capture on the board (`sage item add|done|drop|merge|find`). The board is the backlog.
+  capture: {
+    typeByTag: {},              // e.g. { feature: 'User Story', bug: 'Bug', chore: 'Task' }
+    defaultType: null,          // type for a tag that is not in typeByTag; null = the tag must be mapped or --wi-type given
+    tags: ['{tag}'],            // tags on a new ticket; {tag} = the capture tag
+    iterationPath: null,        // null = the project root (the backlog, not a sprint)
+    areaPath: null,             // null = the project default
+    findLimit: 10,              // how many candidates `item find` lists
+    findMinSimilarity: 0.15,    // 0..1 word overlap below which a ticket is not a candidate
   },
   // Optional folders of work notes (markdown) whose outcome sections feed the closing comment on a ticket.
   notes: { dirs: [], maxFiles: 500 },
@@ -144,6 +162,8 @@ const DEFAULT_POLICIES = {
   protected: {
     neverModifyFields: ['System.Id', 'System.CreatedBy', 'System.CreatedDate', 'System.Rev'],
     neverTransitionTo: ['Removed'],
+    // Exceptions per plan module. Each one still needs approval. A dropped backlog item is "Removed" by meaning.
+    allowTransitionTo: { 'backlog-drop': ['Removed'], 'backlog-merge': ['Removed'] },
     neverDelete: true,
   },
   startWork: {
@@ -277,6 +297,23 @@ function validate(config, policies) {
   if (lb.doneCommand != null && (typeof lb.doneCommand !== 'string' || !lb.doneCommand.trim())) {
     errors.push('localBacklog.doneCommand must be a command text (e.g. "/backlog done {id}") or null');
   }
+  for (const key of ['ticketTags', 'migrateTags']) {
+    if (lb[key] !== undefined && lb[key] !== null && !Array.isArray(lb[key])) errors.push(`localBacklog.${key} must be a list of tag templates`);
+  }
+  if (lb.tagLine) {
+    try {
+      if (new RegExp(`${lb.tagLine}|`).exec('').length - 1 < 1) errors.push('localBacklog.tagLine needs 1 capture group(s)');
+    } catch (e) {
+      errors.push(`invalid regex localBacklog.tagLine: ${e.message}`);
+    }
+  }
+  const cap = config.capture || {};
+  if (cap.typeByTag && (typeof cap.typeByTag !== 'object' || Array.isArray(cap.typeByTag))) errors.push('capture.typeByTag must be a map of tag → work item type');
+  if (cap.tags && !Array.isArray(cap.tags)) errors.push('capture.tags must be a list of tag templates');
+  const allow = (policies.protected || {}).allowTransitionTo;
+  if (allow !== undefined && allow !== null && (typeof allow !== 'object' || Array.isArray(allow) || Object.values(allow).some((v) => !Array.isArray(v)))) {
+    errors.push('protected.allowTransitionTo must be a map of plan module → list of states');
+  }
   const notes = config.notes || {};
   if (notes.dirs && !Array.isArray(notes.dirs)) errors.push('notes.dirs must be a list of folders');
   return {
@@ -299,6 +336,10 @@ function loadConfig({ configPath: explicit, cwd } = {}) {
   const policiesPath = resolvePoliciesPath(config, configPath);
   const userPolicies = policiesPath ? readYamlFile(policiesPath) : {};
   const policies = deepMerge(DEFAULT_POLICIES, userPolicies);
+  // Exceptions to neverTransitionTo are a whole list: a policies file that sets allowTransitionTo replaces the
+  // defaults (a deep merge would keep backlog-drop/merge after the user removed them).
+  const userAllow = userPolicies && userPolicies.protected && userPolicies.protected.allowTransitionTo;
+  if (userAllow !== undefined) policies.protected.allowTransitionTo = userAllow || {};
   if (config.azureDevOps.organization) {
     config.azureDevOps.organization = String(config.azureDevOps.organization).replace(/\/+$/, '');
   }

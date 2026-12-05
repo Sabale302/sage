@@ -9,6 +9,11 @@
 const { AdoError } = require('./transports');
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/** Every write adds a work item revision, as in Azure DevOps. */
+const bumpRev = (wi) => {
+  wi.rev = (wi.rev || 1) + 1;
+  wi.changedDate = new Date().toISOString();
+};
 
 class MockAdapter {
   constructor(snapshot, { failOn = [] } = {}) {
@@ -61,6 +66,10 @@ class MockAdapter {
   async getWorkItem(id) {
     return clone(this._wi(id));
   }
+  /** WIQL is not interpreted: every work item id is returned (callers filter). */
+  async queryIds(wiql, top = 500) {
+    return this.snapshot.workItems.slice(0, top).map((w) => w.id);
+  }
   async getWorkItems(ids) {
     return this.snapshot.workItems.filter((w) => ids.includes(w.id)).map(clone);
   }
@@ -81,9 +90,10 @@ class MockAdapter {
 
   async addComment(id, html) {
     this._maybeFail('addComment', id);
-    this._wi(id);
+    const wi = this._wi(id);
     const c = { id: this.nextCommentId++, text: html, createdBy: 'SAGE (mock)', createdDate: new Date().toISOString() };
     (this.snapshot.comments[id] = this.snapshot.comments[id] || []).push(c);
+    bumpRev(wi); // Azure DevOps adds a revision for a comment, so a later expectedRev check sees it.
     this.writes.push({ op: 'addComment', id, text: html });
     return clone(c);
   }
@@ -111,13 +121,12 @@ class MockAdapter {
         wi.extraFields[field] = value;
       }
     }
-    wi.rev = (wi.rev || 1) + 1;
-    wi.changedDate = new Date().toISOString();
+    bumpRev(wi);
     this.writes.push({ op: 'updateWorkItem', id, fieldOps: clone(fieldOps) });
     return clone(wi);
   }
 
-  async createWorkItem(type, fields, { parentId } = {}) {
+  async createWorkItem(type, fields, { parentId, relations = [] } = {}) {
     this._maybeFail('createWorkItem', type);
     const proc = (this.snapshot.processStates || {})[type];
     const wi = {
@@ -133,19 +142,25 @@ class MockAdapter {
       createdDate: new Date().toISOString(),
       changedDate: new Date().toISOString(),
       parentId: parentId || null,
-      relations: parentId ? [{ kind: 'parent', targetId: parentId }] : [],
+      relations: [...(parentId ? [{ kind: 'parent', targetId: parentId }] : []), ...relations.map((r) => ({ kind: r.kind, targetId: r.targetId }))],
     };
+    for (const r of relations) this._wi(r.targetId);
     this.snapshot.workItems.push(wi);
-    this.writes.push({ op: 'createWorkItem', type, fields: clone(fields), parentId: parentId || null, newId: wi.id });
+    this.writes.push({ op: 'createWorkItem', type, fields: clone(fields), parentId: parentId || null, relations: clone(relations), newId: wi.id });
     return clone(wi);
   }
 
   async addRelation(id, kind, targetId) {
     this._maybeFail('addRelation', id);
     const wi = this._wi(id);
-    this._wi(targetId);
+    const target = this._wi(targetId);
     wi.relations = wi.relations || [];
-    if (!wi.relations.some((r) => r.kind === kind && r.targetId === targetId)) wi.relations.push({ kind, targetId });
+    if (!wi.relations.some((r) => r.kind === kind && r.targetId === targetId)) {
+      wi.relations.push({ kind, targetId });
+      // Azure DevOps adds a revision on both sides: the target gets the reverse link.
+      bumpRev(wi);
+      bumpRev(target);
+    }
     if (kind === 'parent') wi.parentId = targetId;
     this.writes.push({ op: 'addRelation', id, kind, targetId });
     return clone(wi);

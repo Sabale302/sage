@@ -1,0 +1,458 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const H = require('./mocks/helpers');
+const CAP = require('../scripts/lib/capture');
+const MIG = require('../scripts/lib/local-backlog-migrate');
+const LB = require('../scripts/lib/local-backlog');
+const { buildPlan, isProtectedTarget } = require('../scripts/lib/plan');
+const { executePlan } = require('../scripts/lib/execute');
+const { makeAction } = require('../scripts/lib/analyze/findings');
+const { MockAdapter } = require('../scripts/lib/adapters/mock');
+const { deepMerge } = require('../scripts/lib/util');
+
+const SAGE = path.join(H.ROOT, 'scripts', 'sage.js');
+const sage = (args, cwd) => spawnSync(process.execPath, [SAGE, ...args], { cwd, encoding: 'utf8', env: { ...process.env, SAGE_CONFIG: '' } });
+
+const CAPTURE = { typeByTag: { feature: 'Product Backlog Item', bug: 'Bug', chore: 'Task' }, tags: ['{tag}', 'captured'], findMinSimilarity: 0.2 };
+function setup(extraConfig = {}) {
+  const snapshot = H.snapshot();
+  const base = H.ctx();
+  const config = deepMerge(deepMerge(base.config, { capture: CAPTURE }), extraConfig);
+  return { snapshot, adapter: new MockAdapter(snapshot), config, policies: base.policies, opts: { config, policies: base.policies, snap: snapshot, now: H.NOW } };
+}
+const wi = (s, id) => s.snapshot.workItems.find((w) => w.id === id);
+const live = (s, id) => s.adapter.snapshot.workItems.find((w) => w.id === id);
+const run = (s, plan, execute = true) => executePlan(plan, { adapter: s.adapter, policies: s.policies, approve: 'all', execute, snapshot: s.snapshot, config: s.config, logDir: null, now: H.NOW });
+
+// ---------------------------------------------------------------- policy exception
+
+test('policy: Removed stays protected except for backlog-drop and backlog-merge', () => {
+  const { policies } = H.ctx();
+  assert.equal(isProtectedTarget('Removed', 'local-backlog', policies), true);
+  assert.equal(isProtectedTarget('removed', 'backlog-drop', policies), false);
+  assert.equal(isProtectedTarget('Removed', 'backlog-merge', policies), false);
+  assert.equal(isProtectedTarget('Removed', 'local-backlog-migrate', policies), true);
+  assert.equal(isProtectedTarget('Done', 'local-backlog', policies), false);
+  const temp = deepMerge(policies, { protected: { allowTransitionTo: { 'local-backlog-migrate': ['Removed'] } } });
+  assert.equal(isProtectedTarget('Removed', 'local-backlog-migrate', temp), false);
+});
+
+test('plan + execute: a move to Removed outside the exception is skipped at both layers', async () => {
+  const s = setup();
+  const move = makeAction({ type: 'update_state', workItemId: 107, payload: { from: 'New', to: 'Removed' }, evidence: ['x'], confidence: 1, reason: 'r' });
+  const create = makeAction({ type: 'create_work_item', payload: { type: 'Task', state: 'Removed', fields: { 'System.Title': 'T', 'System.Description': 'a description that is long enough to pass' } }, evidence: ['x'], confidence: 1, reason: 'r' });
+  const f = { id: 'F', severity: 'info', confidence: 1, evidence: ['x'], proposedActions: [move, create] };
+  const plan = buildPlan([f], { module: 'local-backlog', policies: s.policies, snapshot: s.snapshot, now: H.NOW });
+  assert.equal(plan.actions.length, 0);
+  assert.equal(plan.skipped.length, 2);
+  // A hand-made plan that bypasses the planner is still refused by the executor.
+  const forged = { module: 'item-sync', actions: [{ ...move, id: 'A-001' }], skipped: [] };
+  const r = await run(s, forged);
+  assert.equal(r.results[0].status, 'skipped');
+  assert.match(r.results[0].detail, /neverTransitionTo/);
+  assert.equal(wi(s, 107).state, 'New');
+});
+
+test('execute: create_work_item with a final state and related links', async () => {
+  const s = setup();
+  const a = makeAction({ type: 'create_work_item', evidence: ['x'], confidence: 1, reason: 'r',
+    payload: { type: 'Product Backlog Item', state: 'Done', relations: [{ kind: 'related', targetId: 103 }],
+      fields: { 'System.Title': 'Imported thing', 'System.Description': '<p>a description that is long enough to pass</p>' } } });
+  const plan = buildPlan([{ id: 'F', severity: 'info', confidence: 1, evidence: ['x'], proposedActions: [a] }], { module: 'local-backlog-migrate', policies: s.policies, snapshot: s.snapshot, now: H.NOW });
+  const dry = await run(s, plan, false);
+  assert.match(dry.results[0].detail, /then move it to Done, with 1 link/);
+  const r = await run(s, plan);
+  assert.equal(r.results[0].status, 'applied', r.results[0].detail);
+  assert.equal(r.results[0].verified, true);
+  const created = s.adapter.snapshot.workItems.find((w) => w.id === r.results[0].createdId);
+  assert.equal(created.state, 'Done');
+  assert.deepEqual(created.relations, [{ kind: 'related', targetId: 103 }]);
+  const bad = { ...a, id: 'A-001', payload: { ...a.payload, state: 'Shipped' } };
+  const r2 = await run(s, { module: 'local-backlog-migrate', actions: [bad], skipped: [] });
+  assert.equal(r2.results[0].status, 'skipped');
+  assert.match(r2.results[0].detail, /not a verified state/);
+});
+
+// ---------------------------------------------------------------- capture helpers
+
+test('capture: renderTags, typeFor, toHtml, commentHtml', () => {
+  assert.deepEqual(CAP.renderTags(['{id}', 'bnk:{slug}', 'tag:{tag}', 'imported', 'IMPORTED'], { id: 'b-1', slug: 'x' }), ['b-1', 'bnk:x', 'imported']);
+  assert.equal(CAP.typeFor('Bug', null, CAPTURE), 'Bug');
+  assert.equal(CAP.typeFor('bug', 'Task', CAPTURE), 'Task');
+  assert.throws(() => CAP.typeFor('idea', null, CAPTURE), /capture\.typeByTag/);
+  assert.equal(CAP.typeFor('idea', null, { ...CAPTURE, defaultType: 'Task' }), 'Task');
+  assert.throws(() => CAP.typeFor(null, null, {}), /--tag/);
+  assert.equal(CAP.toHtml('a <b>\nline 2\n\npara 2'), '<p>a &lt;b&gt;<br>line 2</p><p>para 2</p>');
+  const c = CAP.commentHtml(1, 'drop', '<p>x</p>');
+  assert.match(c, /SAGE ref \w+/);
+  assert.equal(c, CAP.commentHtml(1, 'drop', '<p>x</p>'), 'same input → same ref (dedupe on re-run)');
+  assert.ok(CAP.commentHtml(1, 'drop', `<p>${'y'.repeat(5000)}</p>`, 500).length <= 500);
+});
+
+test('capture: findCandidates ranks open tickets by word overlap', () => {
+  const s = setup();
+  const isOpen = (w) => !['Done', 'Removed'].includes(w.state);
+  const c = CAP.findCandidates('password reset email link', s.snapshot.workItems, { isOpen, cfg: CAPTURE });
+  assert.deepEqual(c.slice(0, 2).map((x) => x.id).sort(), [101, 109]);
+  assert.ok(c.every((x) => x.similarity >= 0.2));
+  assert.ok(!c.some((x) => x.id === 104), 'Done tickets are not candidates');
+  assert.equal(CAP.findCandidates('password reset email link', s.snapshot.workItems, { isOpen, cfg: { findLimit: 1 }, exclude: [101] })[0].id, 109);
+});
+
+// ---------------------------------------------------------------- plan builders
+
+test('item add: new ticket with mapped type, tags, root iteration and related links', () => {
+  const s = setup();
+  const { plan, type } = CAP.buildAddPlan({ tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.', related: [103, 103] }, s.opts);
+  assert.equal(type, 'Product Backlog Item');
+  assert.equal(plan.module, 'backlog-add');
+  const a = plan.actions[0];
+  assert.equal(a.type, 'create_work_item');
+  assert.equal(a.payload.fields['System.Tags'], 'feature; captured');
+  assert.equal(a.payload.fields['System.IterationPath'], 'Example');
+  assert.deepEqual(a.payload.relations, [{ kind: 'related', targetId: 103 }]);
+  assert.throws(() => CAP.buildAddPlan({ tag: 'feature', title: 'x', description: 'short' }, s.opts), /description of at least/);
+  assert.throws(() => CAP.buildAddPlan({ tag: 'feature', title: '' }, s.opts), /title is required/);
+  assert.throws(() => CAP.buildAddPlan({ tag: 'idea', title: 'x', description: 'a description that is long enough to pass' }, s.opts), /typeByTag/);
+});
+
+test('item add --extend: comment + related links, no create', () => {
+  const s = setup();
+  const { plan } = CAP.buildAddPlan({ extendId: 103, title: 'Also export filters', description: 'Keep the filters', related: [111, 103] }, s.opts);
+  assert.deepEqual(plan.actions.map((a) => [a.type, a.workItemId]), [['add_comment', 103], ['add_link', 103]]);
+  assert.match(plan.actions[0].payload.html, /Extended \(2026-11-20\)/);
+  assert.equal(plan.actions[1].payload.targetId, 111);
+});
+
+test('item done / drop: comment + state; refused on finished or removed tickets', async () => {
+  const s = setup();
+  const done = CAP.buildDonePlan(wi(s, 107), 'Retention set to 90 days.', s.opts);
+  assert.equal(done.plan.module, 'backlog-done');
+  assert.deepEqual(done.plan.actions.map((a) => [a.type, a.payload.to || null]), [['update_state', 'Done'], ['add_comment', null]]);
+  assert.match(CAP.buildDonePlan(wi(s, 104), '', s.opts).refused, /already finished/);
+  assert.match(CAP.buildDropPlan(wi(s, 115), 'x', s.opts).refused, /already removed/);
+  assert.throws(() => CAP.buildDropPlan(wi(s, 107), '  ', s.opts), /--reason/);
+
+  const drop = CAP.buildDropPlan(wi(s, 107), 'Covered by the platform policy.', s.opts);
+  assert.equal(drop.plan.module, 'backlog-drop');
+  assert.equal(drop.plan.skipped.length, 0, 'the exception lets the planner keep the Removed move');
+  const r = await run(s, drop.plan);
+  assert.deepEqual(r.results.map((x) => x.status), ['applied', 'applied']);
+  assert.equal(s.adapter.snapshot.workItems.find((w) => w.id === 107).state, 'Removed');
+});
+
+test('item merge: keep gets the copied text + links; folded get a pointer + Removed', async () => {
+  const s = setup();
+  assert.throws(() => CAP.buildMergePlan(wi(s, 101), [], s.opts), /--ids/);
+  assert.throws(() => CAP.buildMergePlan(wi(s, 101), [wi(s, 101)], s.opts), /into itself/);
+  assert.match(CAP.buildMergePlan(wi(s, 101), [wi(s, 104)], s.opts).refused, /already finished/);
+  const m = CAP.buildMergePlan(wi(s, 101), [wi(s, 109)], s.opts);
+  assert.equal(m.plan.module, 'backlog-merge');
+  assert.deepEqual(m.plan.actions.map((a) => [a.type, a.workItemId]), [['update_state', 109], ['add_comment', 109], ['add_comment', 101], ['add_link', 101]]);
+  assert.match(m.plan.actions[2].payload.html, /#109 Password reset via email link/);
+  assert.match(m.plan.actions[1].payload.html, /Merged into #101/);
+  const r = await run(s, m.plan);
+  assert.ok(r.results.every((x) => x.status === 'applied'), JSON.stringify(r.results));
+  assert.equal(s.adapter.snapshot.workItems.find((w) => w.id === 109).state, 'Removed');
+});
+
+test('renderItem: find, refusal and next step', () => {
+  assert.match(CAP.renderItem({ command: 'find', text: 'x', candidates: [] }), /Judge by meaning/);
+  const txt = CAP.renderItem({ command: 'add', refused: 'looks like #1', warnings: ['w'], candidates: [{ id: 1, title: 't', state: 'New', similarity: 0.9 }] });
+  assert.match(txt, /\*\*Stopped:\*\* looks like #1/);
+  assert.match(txt, /--extend <id>/);
+});
+
+// ---------------------------------------------------------------- local backlog: tag, endLine, link by line
+
+const LB_CFG = H.ctx().config.localBacklog;
+test('local-backlog: parse reads the tag and the item end line; link picks a duplicate id by line', () => {
+  const text = ['## one  <!-- id: b-1 -->', '- **status:** open', '- **tags:** `Feature`, ui', 'Body.', '',
+    '## two  <!-- id: b-1 -->', '- **status:** done', '', '# Archive'].join('\n');
+  const items = LB.parse(text, LB_CFG);
+  assert.deepEqual(items.map((i) => [i.slug, i.tag, i.line, i.endLine]), [['one', 'feature', 1, 5], ['two', null, 6, 8]]);
+  const r = LB.link(text, 'b-1', 42, LB_CFG, { line: 6 });
+  assert.match(r.text.split('\n').slice(5).join('\n'), /- \*\*ado:\*\* #42/);
+  assert.doesNotMatch(r.text.split('\n').slice(0, 5).join('\n'), /ado/);
+  assert.throws(() => LB.link(text, 'b-1', 42, LB_CFG, { line: 2 }), /at line 2 not found/);
+});
+
+// ---------------------------------------------------------------- migrate
+
+const MIG_FILE = [
+  '# Backlog', '',
+  '## linked  <!-- id: b-1 -->', '- **status:** open', '- **ado:** #101', '',
+  '## by-tag  <!-- id: b-2 -->', '- **status:** open', '- **tag:** feature', '',
+  '## group  <!-- id: b-3 -->', '- **status:** in-progress', '- **tag:** feature', '',
+  '## dup-a  <!-- id: b-4 -->', '- **status:** open', '- **tag:** bug', '',
+  '## dup-b  <!-- id: b-4 -->', '- **status:** open', '- **tag:** bug', '',
+  '## twins  <!-- id: b-5 -->', '- **status:** open', '- **tag:** feature', '',
+  '## new-work  <!-- id: b-6 -->', '- **status:** done', '- **tag:** chore', '', 'What was done and why it mattered.', '', '---', '',
+  '## odd-tag  <!-- id: b-7 -->', '- **status:** open', '- **tag:** idea', '',
+  '## board-ahead  <!-- id: b-8 -->', '- **status:** open', '- **tag:** feature', '',
+  '## file-ahead  <!-- id: b-9 -->', '- **status:** done', '- **tag:** feature', '',
+].join('\n');
+
+function migSetup() {
+  const s = setup({ localBacklog: { path: 'backlog.md', ticketTags: ['{id}', 'bnk:{slug}'], migrateTags: ['{id}', 'imported', 'bnk:{slug}', 'tag:{tag}'] } });
+  const tag = (id, ...tags) => { wi(s, id).tags = tags; };
+  tag(103, 'b-2');
+  tag(102, 'b-3'); tag(110, 'b-3');                     // Story 102 with child Task 110 → root 102
+  tag(105, 'b-4', 'bnk:dup-a'); tag(113, 'b-4');        // dup id: only dup-a narrows; dup-b does not
+  tag(114, 'b-5'); tag(116, 'b-5');                     // two unrelated roots, PBI vs Bug → PBI ranks first
+  tag(112, 'b-8');                                      // Done on the board, open in the file
+  tag(107, 'b-9');                                      // New on the board, done in the file
+  return s;
+}
+
+test('migrate: links by tag, group root, strict duplicate ids, creates, drift', () => {
+  const s = migSetup();
+  const m = MIG.planMigration(MIG_FILE, s.snapshot.workItems, s.opts);
+  assert.equal(m.items, 10);
+  assert.deepEqual(m.alreadyLinked.map((x) => [x.id, x.adoId]), [['b-1', 101]]);
+  assert.deepEqual(m.matched.map((x) => [x.slug, x.adoId]), [['by-tag', 103], ['group', 102], ['dup-a', 105], ['twins', 114], ['board-ahead', 112], ['file-ahead', 107]]);
+  assert.match(m.matched[1].via, /group root of 2/);
+  assert.match(m.matched[2].via, /bnk:dup-a/);
+  assert.deepEqual(m.ambiguous.map((x) => x.slug), ['dup-b']);
+  assert.deepEqual(m.blocked.map((x) => x.slug), ['odd-tag']);
+  assert.deepEqual(m.boardAhead.map((x) => [x.slug, x.adoId]), [['linked', 101], ['dup-a', 105], ['twins', 114], ['board-ahead', 112]]);
+
+  const creates = m.plan.actions.filter((a) => a.type === 'create_work_item');
+  assert.equal(creates.length, 1);
+  const c = creates[0].payload;
+  assert.equal(c.type, 'Task');
+  assert.equal(c.state, 'Done');
+  assert.equal(c.fields['System.Title'], 'New work');
+  assert.equal(c.fields['System.Tags'], 'b-6; imported; bnk:new-work; tag:chore');
+  assert.match(c.fields['System.Description'], /What was done and why it mattered\./);
+  assert.doesNotMatch(c.fields['System.Description'], /---|status/);
+  assert.match(c.fields['System.Description'], /Imported from backlog\.md item b-6 \(new-work\)/);
+  assert.equal(m.createFor.get(creates[0].idempotencyKey).slug, 'new-work');
+
+  const moves = m.plan.actions.filter((a) => a.type === 'update_state').map((a) => [a.workItemId, a.payload.to]);
+  assert.deepEqual(moves, [[107, 'Done']], 'file ahead → move forward; board ahead → never moved back');
+  assert.equal(m.plan.module, 'local-backlog-migrate');
+
+  const txt = MIG.renderMigration(m, { path: 'backlog.md', links: { status: 'dry-run', count: 7 } });
+  assert.match(txt, /10 item\(s\): 1 already linked, 6 matched/);
+  assert.match(txt, /Ambiguous/);
+  assert.match(txt, /Would write 7/);
+});
+
+test('migrate: a ticket claimed by two items is ambiguous; dropped needs the temporary policy', () => {
+  const s = migSetup();
+  const text = ['## a  <!-- id: b-2 -->', '- **status:** open', '', '## b  <!-- id: b-2x -->', '- **status:** dropped', '- **tag:** feature', ''].join('\n');
+  wi(s, 103).tags = ['b-2', 'b-2x'];
+  const m = MIG.planMigration(text, s.snapshot.workItems, s.opts);
+  assert.equal(m.matched.length, 0);
+  assert.deepEqual(m.ambiguous.map((x) => x.slug).sort(), ['a', 'b']);
+
+  const lone = '## gone  <!-- id: b-77 -->\n- **status:** dropped\n- **tag:** feature\n\nAn idea we had once and later dropped for good.\n';
+  const held = MIG.planMigration(lone, s.snapshot.workItems, s.opts);
+  assert.equal(held.plan.actions.length, 0);
+  assert.match(held.plan.skipped[0].reason, /neverTransitionTo/);
+  assert.match(MIG.renderMigration(held, { path: 'backlog.md' }), /0 to create \(\+1 held back/);
+  const temp = deepMerge(s.policies, { protected: { allowTransitionTo: { 'local-backlog-migrate': ['Removed'] } } });
+  const ok = MIG.planMigration(lone, s.snapshot.workItems, { ...s.opts, policies: temp });
+  assert.equal(ok.plan.actions[0].payload.state, 'Removed');
+});
+
+test('migrate: writeLinks bottom-up, then a re-run sees every item as linked', () => {
+  const s = migSetup();
+  const m = MIG.planMigration(MIG_FILE, s.snapshot.workItems, s.opts);
+  const links = [...m.matched.map((x) => ({ id: x.id, line: x.line, adoId: x.adoId })), { id: 'b-6', line: m.plan.actions.length && [...m.createFor.values()][0].line, adoId: 500 }];
+  const w = MIG.writeLinks(MIG_FILE, links, s.config.localBacklog);
+  assert.equal(w.written.length, 7);
+  assert.equal(w.failed.length, 0);
+  const again = MIG.planMigration(w.text, s.snapshot.workItems, s.opts);
+  assert.equal(again.alreadyLinked.length, 8);
+  assert.equal(again.matched.length, 0);
+  assert.equal(again.plan.actions.filter((a) => a.type === 'create_work_item').length, 0);
+  assert.equal(MIG.writeLinks(w.text, links, s.config.localBacklog).written.length, 0, 'idempotent');
+  assert.equal(MIG.planMigration(MIG_FILE, s.snapshot.workItems, { ...s.opts, onlyId: 'b-6' }).items, 1);
+});
+
+test('migrate: titleFromSlug and itemBody', () => {
+  assert.equal(MIG.titleFromSlug('solution-spec_open--questions'), 'Solution spec open questions');
+  assert.equal(MIG.titleFromSlug(''), '');
+  const lines = ['## x  <!-- id: b-1 -->', '- **status:** open', '- **tag:** bug', '', 'Line one.', '<!-- note -->', 'Line two.', '', '***', ''];
+  assert.equal(MIG.itemBody(lines, { line: 1, endLine: 10 }), 'Line one.\nLine two.');
+});
+
+// ---------------------------------------------------------------- CLI
+
+function cliDir(snapshotEdit) {
+  const dir = H.tmpDir('sage-capture-cli-');
+  const cfg = fs.readFileSync(H.CONFIG, 'utf8') + [
+    '', 'capture:', '  typeByTag:', '    feature: Product Backlog Item', '    chore: Task', '  tags:', '    - "{tag}"',
+    'localBacklog:', '  path: backlog.md', '  ticketTags:', '    - "{id}"', '  migrateTags:', '    - "{id}"', '    - imported', '',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'cfg.yaml'), cfg);
+  const snap = H.snapshot();
+  if (snapshotEdit) snapshotEdit(snap);
+  fs.writeFileSync(path.join(dir, 'snap.json'), JSON.stringify(snap));
+  const base = ['--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--snapshot', path.join(dir, 'snap.json'), '--now', H.NOW.toISOString()];
+  return { dir, base };
+}
+
+test('cli: item add refuses a likely duplicate; item drop previews; item find lists candidates', () => {
+  const { dir, base } = cliDir();
+  const dup = sage(['item', 'add', ...base, '--tag', 'feature', '--title', 'Add password reset via email link', '--description', 'Users reset their password from an emailed link.'], dir);
+  assert.equal(dup.status, 1, dup.stderr);
+  assert.match(dup.stdout, /Stopped:.*#101/);
+  const forced = sage(['item', 'add', ...base, '--tag', 'feature', '--title', 'Add password reset via email link', '--description', 'Users reset their password from an emailed link.', '--force', '--format', 'json'], dir);
+  assert.equal(forced.status, 0, forced.stderr);
+  assert.equal(JSON.parse(forced.stdout).plan.actions[0].type, 'create_work_item');
+  const drop = sage(['item', 'drop', ...base, '--id', '107', '--reason', 'Not needed any more.'], dir);
+  assert.equal(drop.status, 0, drop.stderr);
+  assert.match(drop.stdout, /waiting for approval/);
+  const noReason = sage(['item', 'drop', ...base, '--id', '107'], dir);
+  assert.equal(noReason.status, 1);
+  assert.match(noReason.stderr, /--reason/);
+  const find = sage(['item', 'find', ...base, '--text', 'password reset email'], dir);
+  assert.equal(find.status, 0, find.stderr);
+  assert.match(find.stdout, /#10[19]/);
+  assert.equal(sage(['item', 'nope', ...base], dir).status, 1);
+});
+
+test('cli: local-backlog --migrate dry-runs, then links and creates with --execute', () => {
+  const { dir, base } = cliDir((snap) => { snap.workItems.find((w) => w.id === 103).tags = ['b-2']; });
+  const file = path.join(dir, 'backlog.md');
+  const text = ['## by-tag  <!-- id: b-2 -->', '- **status:** open', '- **tag:** feature', '',
+    '## new-work  <!-- id: b-6 -->', '- **status:** open', '- **tag:** chore', '', 'A body that explains the work in enough words.', ''].join('\n');
+  fs.writeFileSync(file, text);
+  const dry = sage(['local-backlog', '--migrate', ...base], dir);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /b-2 by-tag \(line 1\) → #103/);
+  assert.match(dry.stdout, /Would write 2/);
+  assert.equal(fs.readFileSync(file, 'utf8'), text, 'a dry run writes nothing');
+  const run = sage(['local-backlog', '--migrate', ...base, '--approve', 'all', '--execute', '--format', 'json'], dir);
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout);
+  assert.equal(out.execution.results[0].status, 'applied');
+  assert.equal(out.links.written.length, 2);
+  const after = fs.readFileSync(file, 'utf8');
+  assert.match(after, /by-tag[\s\S]*- \*\*ado:\*\* #103/);
+  assert.match(after, new RegExp(`new-work[\\s\\S]*- \\*\\*ado:\\*\\* #${out.execution.results[0].createdId}`));
+  assert.equal(sage(['local-backlog', '--migrate', '--sync', ...base], dir).status, 1);
+});
+
+// ---------------------------------------------------------------- review fixes (1.5.0)
+
+test('mock: a comment or a link adds a revision, so a move planned before it fails on rev drift', async () => {
+  const s = setup();
+  const ev = ['x'];
+  const comment = makeAction({ type: 'add_comment', workItemId: 107, payload: { html: '<p>first</p>' }, evidence: ev, confidence: 1, reason: 'r' });
+  const move = makeAction({ type: 'update_state', workItemId: 107, payload: { from: 'New', to: 'Done', expectedRev: 3 }, evidence: ev, confidence: 1, reason: 'r' });
+  const wrongOrder = { module: 'backlog-done', actions: [{ ...comment, id: 'A-001' }, { ...move, id: 'A-002' }], skipped: [] };
+  const r = await run(s, wrongOrder);
+  assert.equal(r.results[0].status, 'applied');
+  assert.notEqual(r.results[1].status, 'applied', 'the comment bumped rev 3 → 4');
+  await s.adapter.addRelation(108, 'related', 109);
+  assert.equal(live(s, 108).rev, 4);
+  assert.equal(live(s, 109).rev, 4, 'the target gets the reverse link');
+});
+
+test('item done / drop / merge: every action applies on the mock with rev bumps', async () => {
+  const s = setup();
+  const done = CAP.buildDonePlan(wi(s, 107), 'Retention set to 90 days.', s.opts);
+  assert.deepEqual((await run(s, done.plan)).results.map((x) => x.status), ['applied', 'applied']);
+  const drop = CAP.buildDropPlan(wi(s, 108), 'Covered by the platform policy.', s.opts);
+  assert.deepEqual((await run(s, drop.plan)).results.map((x) => x.status), ['applied', 'applied']);
+  const m = CAP.buildMergePlan(wi(s, 101), [wi(s, 109), wi(s, 103)], s.opts);
+  const r = await run(s, m.plan);
+  assert.ok(r.results.every((x) => x.status === 'applied'), JSON.stringify(r.results));
+  assert.deepEqual([107, 108, 109, 103].map((id) => live(s, id).state), ['Done', 'Removed', 'Removed', 'Removed']);
+});
+
+test('item add --extend: refused for a finished or removed ticket', () => {
+  const s = setup();
+  const r = CAP.buildAddPlan({ extendId: 104, extendItem: wi(s, 104), title: 'More', description: 'More detail' }, s.opts);
+  assert.match(r.refused, /already finished.*--related 104/);
+  assert.ok(CAP.buildAddPlan({ extendId: 103, extendItem: wi(s, 103), title: 'More', description: 'More detail' }, s.opts).plan);
+});
+
+test('fitHtml: never splits an entity; a merge of 25 tickets stays under maxCommentLength', () => {
+  for (const room of [20, 33, 50, 101]) {
+    const out = CAP.fitHtml(`<p>${'a &amp; b &lt; '.repeat(40)}</p>`, room);
+    assert.ok(out.length <= room, `${out.length} > ${room}`);
+    assert.doesNotMatch(out, /&(?!amp;|lt;|gt;|quot;|#39;)/, out);
+  }
+  assert.equal(CAP.fitHtml('<p>one</p><p>two</p>', 12), '<p>one</p>', 'whole paragraphs first');
+  const s = setup();
+  const folded = Array.from({ length: 25 }, (_, i) => ({ id: 500 + i, rev: 1, type: 'Product Backlog Item', state: 'New', title: `Ticket ${i}`, description: `<p>${'Long text & more. '.repeat(40)}</p>` }));
+  const m = CAP.buildMergePlan(wi(s, 101), folded, s.opts);
+  const keep = [...m.plan.actions, ...m.plan.skipped.map((x) => x.action)].find((a) => a.type === 'add_comment' && a.workItemId === 101);
+  const max = s.policies.limits.maxCommentLength || 4000;
+  assert.ok(keep.payload.html.length <= max, `${keep.payload.html.length} > ${max}`);
+  for (let i = 0; i < 25; i++) assert.match(keep.payload.html, new RegExp(`#${500 + i} Ticket ${i}`));
+  assert.ok(m.warnings.some((w) => /was cut/.test(w)));
+});
+
+test('listProjectItems: capped flag and warning', async () => {
+  const s = setup();
+  const some = await CAP.listProjectItems(s.adapter, { top: 3 });
+  assert.equal(some.length, 3);
+  assert.equal(some.capped, true);
+  assert.equal((await CAP.listProjectItems(s.adapter)).capped, false);
+  assert.match(CAP.capWarning(3), /only the newest 3/);
+});
+
+test('migrate: done honours qaSignOff; a short description blocks a create', () => {
+  const s = migSetup();
+  s.config.workItems.transitions = { ...(s.config.workItems.transitions || {}), qaSignOff: true };
+  const m = MIG.planMigration(MIG_FILE, s.snapshot.workItems, s.opts);
+  const blocked = Object.fromEntries(m.blocked.map((x) => [x.slug, x.reason]));
+  assert.match(blocked['new-work'], /QA moves/, 'no hand-off state → blocked, never straight to Done');
+  assert.match(blocked['file-ahead'], /QA moves/);
+  assert.equal(m.plan.actions.length, 0);
+
+  const short = MIG.planMigration('## tiny  <!-- id: b-50 -->\n- **status:** open\n- **tag:** feature\n\nToo short.\n', s.snapshot.workItems, s.opts);
+  assert.match(short.blocked[0].reason, /only 10 characters of description \(minimum 30\)/);
+  assert.equal(short.plan.actions.length, 0);
+});
+
+test('config: ticketTags defaults to {id}; a user allowTransitionTo replaces the default map', () => {
+  const { loadConfig } = require('../scripts/lib/config');
+  const dir = H.tmpDir('sage-capture-cfg-');
+  fs.writeFileSync(path.join(dir, 'config.yaml'), 'policiesFile: pol.yaml\n');
+  fs.writeFileSync(path.join(dir, 'pol.yaml'), ['protected:', '  allowTransitionTo:', '    local-backlog-migrate:', '      - Removed', ''].join('\n'));
+  const loaded = loadConfig({ configPath: path.join(dir, 'config.yaml') });
+  assert.deepEqual(loaded.config.localBacklog.ticketTags, ['{id}']);
+  assert.deepEqual(loaded.policies.protected.allowTransitionTo, { 'local-backlog-migrate': ['Removed'] });
+  assert.equal(isProtectedTarget('Removed', 'backlog-drop', loaded.policies), true);
+  assert.deepEqual(loaded.policies.protected.neverTransitionTo, H.ctx().policies.protected.neverTransitionTo);
+});
+
+test('cli: apply never uses a policy exception from the plan file', () => {
+  const { dir, base } = cliDir();
+  const planFile = path.join(dir, 'drop.json');
+  const drop = sage(['item', 'drop', ...base, '--id', '107', '--reason', 'Not needed any more.', '--plan-out', planFile], dir);
+  assert.equal(drop.status, 0, drop.stderr);
+  const r = sage(['apply', '--plan', planFile, '--approve', 'all', '--execute', '--config', path.join(dir, 'cfg.yaml'), '--snapshot', path.join(dir, 'snap.json'), '--now', H.NOW.toISOString()], dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /apply ignores the protected\.allowTransitionTo exception for backlog-drop/);
+  assert.match(r.stdout, /neverTransitionTo/);
+});
+
+test('cli: migrate --execute without "links" writes only the links of created tickets', () => {
+  const { dir, base } = cliDir((snap) => { snap.workItems.find((w) => w.id === 103).tags = ['b-2']; });
+  const file = path.join(dir, 'backlog.md');
+  fs.writeFileSync(file, ['## by-tag  <!-- id: b-2 -->', '- **status:** open', '- **tag:** feature', '',
+    '## new-work  <!-- id: b-6 -->', '- **status:** open', '- **tag:** chore', '', 'A body that explains the work in enough words.', ''].join('\n'));
+  const dry = JSON.parse(sage(['local-backlog', '--migrate', ...base, '--format', 'json'], dir).stdout);
+  const createId = dry.plan.actions.find((a) => a.type === 'create_work_item').id;
+  const first = sage(['local-backlog', '--migrate', ...base, '--approve', createId, '--execute', '--format', 'json'], dir);
+  assert.equal(first.status, 0, first.stderr);
+  const out = JSON.parse(first.stdout);
+  assert.deepEqual(out.links.written.map((l) => l.id), ['b-6']);
+  assert.equal(out.links.held, 1);
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /#103/);
+  const second = JSON.parse(sage(['local-backlog', '--migrate', ...base, '--approve', 'links', '--execute', '--format', 'json'], dir).stdout);
+  assert.deepEqual(second.links.written.map((l) => [l.id, l.adoId]), [['b-2', 103]]);
+  assert.match(fs.readFileSync(file, 'utf8'), /by-tag[\s\S]*- \*\*ado:\*\* #103/);
+});

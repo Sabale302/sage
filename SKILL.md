@@ -56,7 +56,10 @@ OBSERVE → ANALYZE → PLAN → APPROVE (when required) → EXECUTE → VERIFY 
   states from config or discovery. If data is missing, say so (the engine lists `gaps`).
 - **Evidence + confidence** for every association and recommendation. Contextual matches (title similarity)
   are suggestions only, never auto-applied.
-- **Never delete** anything; never transition to `Removed`; never touch protected fields. For pipelines,
+- **Never delete** anything; never transition to `Removed`; never touch protected fields. One exception:
+  `backlog drop` and `backlog merge` (plan modules `backlog-drop` / `backlog-merge`) may move a ticket to
+  `Removed` after the user approves that action id; a one-time `local-backlog --migrate` may do so only
+  with a temporary policies file (`protected.allowTransitionTo`). For pipelines,
   the only write is queueing an approved run: never cancel, delete or edit pipelines, variables or checks.
 - **No secrets.** Never print tokens/PATs, never write them to files, never pass them on command lines.
 - **Display names only** – never surface e-mail addresses.
@@ -99,6 +102,9 @@ Then help the user fill `.sage/config.yaml` (`azureDevOps.organization` = `https
 | "analyze the sprint and recommend improvements" | `workflows/sprint-management.md` | `health` + `audit` |
 | "plan the next sprint" | `workflows/sprint-management.md` (planning) | `plan-sprint` |
 | "review backlog for poor-quality tickets" | `workflows/backlog-refinement.md` | `backlog` |
+| "add this to the backlog", "log this as a bug", "is there a ticket for …" | `workflows/backlog-capture.md` (find first, then extend or add) | `item find` / `item add` |
+| "mark #123 done", "drop #123", "merge #12 into #10" | `workflows/backlog-capture.md` (approval first) | `item done` / `item drop` / `item merge` |
+| "move our backlog file to the board" | `workflows/backlog-capture.md` (one-time migration, per-item review) | `local-backlog --migrate` |
 | "update the wiki based on latest code changes" | `workflows/wiki-sync.md` | `wiki` |
 | "untracked changes that should have tickets" | `workflows/code-to-board.md` | `code-to-board` |
 | "create tickets for untracked work" | `workflows/code-to-board.md` (create path) | `code-to-board` |

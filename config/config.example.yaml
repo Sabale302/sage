@@ -166,6 +166,26 @@ localBacklog:
   inProgressStatuses: [in-progress, active, doing]   # ticket Proposed → the "started" state
   droppedStatuses: [dropped]                         # → Removed (blocked while policies protect Removed)
   doneCommand: null               # e.g. "/backlog done {id}": /sage finish offers it instead of editing the file
+  # One-time move of the file to the board (`sage local-backlog --migrate`, see workflows/backlog-capture.md):
+  tagLine: '^-\s+\*\*tags?:\*\*\s*(.+)'   # group: (tag list); the first word is the item's tag
+  ticketTags: ['{id}']            # tags that find an item's ticket, e.g. ['{id}', 'bnk:{slug}']; the first one is
+                                  # required, the others narrow a match. Keep '{id}' (also in migrateTags), so a
+                                  # re-run finds the tickets it created. [] = create a ticket for every unlinked item
+  migrateTags: ['{id}']           # tags on tickets that migrate creates ({id}, {slug}, {tag})
+
+# Backlog capture on the board (`sage item add|find|done|drop|merge`). The board is the backlog.
+capture:
+  typeByTag: {}                   # tag -> work item type. Use block style (the reader does not read { a: b }):
+                                  #   typeByTag:
+                                  #     feature: User Story
+                                  #     bug: Bug
+                                  #     chore: Task
+  defaultType: null               # type for a tag not in typeByTag; null = map the tag or pass --wi-type
+  tags: ['{tag}']                 # tags on a new ticket; {tag} = the capture tag
+  iterationPath: null             # null = the project root (the backlog, not a sprint)
+  areaPath: null                  # null = the project default
+  findLimit: 10                   # how many candidates `item find` lists
+  findMinSimilarity: 0.15         # 0..1 word overlap below which a ticket is not a candidate
 
 # Optional folders of work notes (markdown). A note that mentions a ticket (AB#123 or its local id) and has an
 # "Outcome" / "Result" / "Summary" section feeds the closing comment on that ticket.

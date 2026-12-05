@@ -5,6 +5,7 @@
  *   itemHeading  regex with 2 groups: (slug/title, local id)     default: "## <slug>  <!-- id: <id> -->"
  *   statusLine   regex with 1 group:  (status)                   default: "- **status:** <status>"
  *   linkLabel    label of the ticket link line                   default: "- **ado:** #<ticket id>"
+ *   tagLine      regex with 1 group:  (tag list; first word used)  default: "- **tag:** <tag>"
  */
 
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -15,6 +16,7 @@ function regexes(cfg) {
     heading: new RegExp(cfg.itemHeading),
     status: new RegExp(cfg.statusLine, 'i'),
     link: new RegExp(`^-\\s+\\*\\*${label}:\\*\\*\\s*(?:AB)?#?(\\d+)`, 'i'),
+    tag: cfg.tagLine ? new RegExp(cfg.tagLine, 'i') : null,
   };
 }
 
@@ -35,7 +37,10 @@ function fencedLines(lines) {
   return inside;
 }
 
-/** @returns {{id, slug, status, adoId, line}[]} line = 1-based heading line. Code blocks are ignored. */
+/**
+ * @returns {{id, slug, status, tag, adoId, line, endLine}[]} line = 1-based heading line; endLine = 1-based last line
+ * of the item. Code blocks are ignored.
+ */
 function parse(text, cfg) {
   const re = regexes(cfg);
   const items = [];
@@ -46,12 +51,14 @@ function parse(text, cfg) {
     if (fenced.has(i)) return;
     const h = re.heading.exec(line);
     if (h) {
-      cur = { id: h[2], slug: h[1].trim(), status: null, adoId: null, line: i + 1 };
+      if (cur) cur.endLine = i;
+      cur = { id: h[2], slug: h[1].trim(), status: null, tag: null, adoId: null, line: i + 1, endLine: lines.length };
       items.push(cur);
       return;
     }
     if (!cur) return;
     if (/^#{1,2}\s/.test(line)) {
+      cur.endLine = i;
       cur = null; // a heading that is not a backlog item ends the current item
       return;
     }
@@ -59,6 +66,8 @@ function parse(text, cfg) {
     if (s) cur.status = s[1].toLowerCase();
     const l = cur.adoId === null && re.link.exec(line);
     if (l) cur.adoId = parseInt(l[1], 10);
+    const t = cur.tag === null && re.tag && re.tag.exec(line);
+    if (t) cur.tag = String(t[1]).replace(/[`*]/g, '').trim().split(/[\s,;]+/)[0].toLowerCase() || null;
   });
   return items;
 }
@@ -66,9 +75,10 @@ function parse(text, cfg) {
 /**
  * Write "- **<label>:** #<adoId>" into the item: replaces an existing link line, else inserts it after the
  * status line, else right after the heading. Keeps the file's line endings.
+ * opts.line (1-based heading line) picks one item when the same local id occurs twice.
  * @returns {{text: string, changed: boolean, previous: number|null}}
  */
-function link(text, localId, adoId, cfg) {
+function link(text, localId, adoId, cfg, opts = {}) {
   const re = regexes(cfg);
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
   const lines = String(text).split(/\r?\n/);
@@ -76,9 +86,9 @@ function link(text, localId, adoId, cfg) {
   const start = lines.findIndex((l, i) => {
     if (fenced.has(i)) return false;
     const h = re.heading.exec(l);
-    return h && h[2] === localId;
+    return h && h[2] === localId && (!opts.line || i === opts.line - 1);
   });
-  if (start < 0) throw new Error(`local backlog item "${localId}" not found`);
+  if (start < 0) throw new Error(`local backlog item "${localId}"${opts.line ? ` at line ${opts.line}` : ''} not found`);
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i++) {
     if (re.heading.test(lines[i]) || /^#{1,2}\s/.test(lines[i])) {

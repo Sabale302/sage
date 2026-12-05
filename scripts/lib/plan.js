@@ -12,6 +12,18 @@ function compactTs(d) {
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 }
 
+/**
+ * Is a move to state `to` refused by protected.neverTransitionTo for this plan module?
+ * protected.allowTransitionTo lists exceptions per module (e.g. backlog-drop: [Removed]); they still need approval.
+ */
+function isProtectedTarget(to, module, policies) {
+  const prot = (policies && policies.protected) || {};
+  const lc = (s) => String(s).toLowerCase();
+  if (!(prot.neverTransitionTo || []).some((s) => lc(s) === lc(to))) return false;
+  const allowed = ((prot.allowTransitionTo || {})[module]) || [];
+  return !allowed.some((s) => lc(s) === lc(to));
+}
+
 function resolveApproval(type, policies) {
   const ap = policies.approval || {};
   return (ap.actions && ap.actions[type]) || ap.default || 'required';
@@ -25,7 +37,6 @@ function buildPlan(findings, { module, policies, snapshot, now = new Date() }) {
   const minConf = (policies.evidence && policies.evidence.minConfidenceToPropose) ?? 0.7;
   const limits = policies.limits || {};
   const prot = policies.protected || {};
-  const neverTo = (prot.neverTransitionTo || []).map((s) => String(s).toLowerCase());
   const neverFields = prot.neverModifyFields || [];
   const actions = [];
   const skipped = [];
@@ -45,7 +56,11 @@ function buildPlan(findings, { module, policies, snapshot, now = new Date() }) {
       const skip = (reason) => skipped.push({ action: a, reason });
       if (!ACTION_TYPES.includes(a.type)) { skip(`unsupported action type ${a.type}`); continue; }
       if (a.confidence < minConf) { skip(`confidence ${a.confidence} below evidence.minConfidenceToPropose ${minConf}`); continue; }
-      if (a.type === 'update_state' && neverTo.includes(String(a.payload && a.payload.to).toLowerCase())) { skip(`target state ${a.payload.to} is in protected.neverTransitionTo`); continue; }
+      if (a.type === 'update_state' && isProtectedTarget(a.payload && a.payload.to, module, policies)) { skip(`target state ${a.payload.to} is in protected.neverTransitionTo`); continue; }
+      if (a.type === 'create_work_item' && a.payload && a.payload.state && isProtectedTarget(a.payload.state, module, policies)) {
+        skip(`target state ${a.payload.state} is in protected.neverTransitionTo`);
+        continue;
+      }
       if (a.type === 'update_fields') {
         const bad = Object.keys((a.payload && a.payload.fields) || {}).filter((k) => neverFields.includes(k) || k === 'System.State');
         if (bad.length) { skip(`protected field(s): ${bad.join(', ')}`); continue; }
@@ -76,4 +91,4 @@ function buildPlan(findings, { module, policies, snapshot, now = new Date() }) {
   };
 }
 
-module.exports = { buildPlan, resolveApproval, ACTION_TYPES, compactTs };
+module.exports = { buildPlan, resolveApproval, isProtectedTarget, ACTION_TYPES, compactTs };

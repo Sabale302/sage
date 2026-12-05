@@ -16,7 +16,9 @@ const { render, renderExecution } = require('./lib/report');
 const { composeTextComment } = require('./lib/comments');
 const { makeAction } = require('./lib/analyze/findings');
 const { doctor } = require('./lib/doctor');
-const { startWork, renderStart, gatherContext, ensureStates } = require('./lib/start-work');
+const { startWork, renderStart, gatherContext, ensureStates, findDuplicates } = require('./lib/start-work');
+const capture = require('./lib/capture');
+const migrate = require('./lib/local-backlog-migrate');
 const wikiPages = require('./lib/wiki-pages');
 const localBacklog = require('./lib/local-backlog');
 const lbSync = require('./lib/local-backlog-sync');
@@ -40,7 +42,7 @@ const ANALYZERS = {
   pipelines: ['pipelines', './lib/analyze/pipelines'],
 };
 const BOOLEAN_FLAGS = new Set(['comments', 'updates', 'no-wiki', 'no-prs', 'no-pipelines', 'execute', 'fail-on-critical', 'help', 'force',
-  'new', 'take', 'no-branch', 'no-sprint', 'no-comment', 'all-sprints', 'hook', 'user', 'sync']);
+  'new', 'take', 'no-branch', 'no-sprint', 'no-comment', 'all-sprints', 'hook', 'user', 'sync', 'migrate']);
 
 const HELP = `SAGE — Scrum Automation & Governance Engine
 
@@ -74,6 +76,20 @@ Commands:
   local-backlog --sync [--local-id <id>] [--plan-out <file>] [--approve A-001|all] [--execute]
                                  Move linked tickets forward to match the file's status (in-progress, done,
                                  dropped). File → board only; never moves a ticket back
+  local-backlog --migrate [--local-id <id>] [--plan-out <file>] [--approve A-001,links|all] [--execute]
+                                 Make the board the only backlog: link each item to the ticket that carries
+                                 its localBacklog.ticketTags, create tickets for the rest, propose drift moves.
+                                 Writes "ado:" links into the file only with --execute; links to found
+                                 tickets also need "links" (or all) in --approve. Safe to re-run
+  item find --text "..."         Open tickets that share words with the text (judge by meaning)
+  item add --title ".." --description ".." [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
+                                 New backlog ticket (type from capture.typeByTag; refuses a likely duplicate)
+  item add --extend N --title ".." [--description ..] [--related 1,2]
+                                 Add the detail to an existing ticket as a comment instead
+  item done --id N [--note "outcome"]      Outcome comment + completion state
+  item drop --id N --reason "why"          Reason comment + Removed (approval needed)
+  item merge --keep N --ids 2,3            Copy 2,3 into N (comment + related links); 2,3 → Removed
+        item flags: [--approve A-001|all] [--execute] [--plan-out <file>] [--format json]
   remind [--hook]                Short read-only reminders: branch ticket, open tickets, merged-but-open, open PR
   hooks install|uninstall [--user]
                                  Add/remove a Claude Code SessionStart hook that runs "remind --hook"
@@ -242,8 +258,17 @@ async function cmdApply(flags) {
   let adapter = null;
   let snapshot = flags.snapshot ? readJson(flags.snapshot, 'snapshot') : {};
   if (flags.execute) ({ adapter, snapshot = {} } = await adapterForWrites(loaded, flags));
-  const exec = await executePlan(plan, { adapter, policies: loaded.policies, approve, execute: Boolean(flags.execute), snapshot, config: loaded.config,
+  // The plan module comes from the plan file, which anyone can edit: a policy exception (e.g. backlog-drop →
+  // Removed) never applies here. Those moves run only through the command that builds the plan.
+  const prot = loaded.policies.protected || {};
+  const policies = { ...loaded.policies, protected: { ...prot, allowTransitionTo: {} } };
+  const exception = (prot.allowTransitionTo || {})[plan.module];
+  const exec = await executePlan(plan, { adapter, policies, approve, execute: Boolean(flags.execute), snapshot, config: loaded.config,
     logDir: path.join('.sage', 'logs'), now });
+  if (exception && exception.length) {
+    process.stdout.write(`Note: apply ignores the protected.allowTransitionTo exception for ${plan.module} (${exception.join(', ')}). ` +
+      `For those moves run the command that builds the plan (e.g. sage item drop|merge, sage local-backlog --migrate).\n`);
+  }
   process.stdout.write(renderExecution(exec));
   return exec.results.some((r) => r.status === 'failed') ? 2 : 0;
 }
@@ -384,6 +409,10 @@ async function cmdLocalBacklog(flags) {
   const { config } = loaded;
   const lb = config.localBacklog || {};
   if (!lb.path) throw new UsageError('local-backlog needs localBacklog.path in the config');
+  if (flags.migrate) {
+    if (flags.sync) throw new UsageError('use either --migrate or --sync, not both');
+    return migrateLocalBacklog(flags, loaded);
+  }
   let local;
   try {
     local = readLocalBacklog(repoPathOf(flags, config), config);
@@ -436,6 +465,157 @@ async function syncLocalBacklog({ flags, loaded, lb, local, workItems, ctx, adap
     emit(flags, listing + lbSync.renderSync(sync, plan, lb.path) + '\n' + renderExecution(exec));
   }
   return exec.results.some((r) => r.status === 'failed') ? 2 : 0;
+}
+
+const approveList = (flags) => (flags.approve === 'all' ? 'all' : flags.approve ? String(flags.approve).split(',').map((s) => s.trim()).filter(Boolean) : []);
+function idFlag(flags, name, required = true) {
+  if (flags[name] === undefined) {
+    if (required) throw new UsageError(`--${name} <work item id> is required`);
+    return null;
+  }
+  const id = parseInt(flags[name], 10);
+  if (!Number.isInteger(id) || id <= 0 || String(id) !== String(flags[name]).trim().replace(/^#/, '')) throw new UsageError(`--${name} must be a work item number`);
+  return id;
+}
+function idList(flags, name) {
+  if (flags[name] === undefined) return [];
+  const ids = String(flags[name]).split(',').map((s) => s.trim().replace(/^#/, '')).filter(Boolean).map(Number);
+  if (ids.some((n) => !Number.isInteger(n) || n <= 0)) throw new UsageError(`--${name} must be a comma-separated list of work item numbers`);
+  return [...new Set(ids)];
+}
+
+/** `item find|add|done|drop|merge`: the backlog lives on the board. */
+async function cmdItem(flags, sub) {
+  if (!['find', 'add', 'done', 'drop', 'merge'].includes(sub)) throw new UsageError('usage: item find|add|done|drop|merge [flags] (see --help)');
+  const loaded = loadCfg(flags);
+  const { config, policies } = loaded;
+  const now = parseNow(flags);
+  const snapshot = flags.snapshot ? readJson(flags.snapshot, 'snapshot') : {};
+  const { adapter, method, reason } = await createAdapter(config, loaded.validation, { snapshot });
+  if (!adapter) throw Object.assign(new Error(`item needs Azure DevOps (${reason || method})`), { exitCode: 2 });
+  const ctx = await gatherContext({ adapter, snapshot });
+  const opts = { config, policies, snap: ctx.snap, now };
+  const report = { command: sub, warnings: [] };
+  const fetch = async (ids) => {
+    const got = await adapter.getWorkItems(ids);
+    const missing = ids.filter((i) => !got.some((w) => w.id === i));
+    if (missing.length) throw new UsageError(`work item(s) not found: ${missing.map((i) => `#${i}`).join(', ')}`);
+    for (const t of new Set(got.map((w) => w.type))) await ensureStates(ctx, t);
+    return ids.map((i) => got.find((w) => w.id === i));
+  };
+  const short = (w) => ({ id: w.id, type: w.type, title: w.title, state: w.state });
+  const openItems = async () => {
+    const all = await capture.listProjectItems(adapter);
+    if (all.capped) report.warnings.push(capture.capWarning());
+    for (const t of new Set(all.map((w) => w.type))) await ensureStates(ctx, t);
+    return all.filter((w) => states.isOpen(w, ctx.snap, config));
+  };
+  let built;
+  if (sub === 'find') {
+    if (!flags.text || flags.text === true) throw new UsageError('item find needs --text "what the work is"');
+    report.text = flags.text;
+    report.candidates = capture.findCandidates(flags.text, await openItems(), { isOpen: () => true, cfg: config.capture });
+  } else if (sub === 'add') {
+    if (!flags.title) throw new UsageError('item add needs --title "..."');
+    const extendId = idFlag(flags, 'extend', false);
+    const related = idList(flags, 'related');
+    const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related,
+      parentId: idFlag(flags, 'parent', false), extendId };
+    if (extendId) {
+      const [ext] = await fetch([extendId]);
+      draft.extendItem = ext;
+      report.items = [short(ext)];
+    }
+    if (related.length) await fetch(related);
+    try {
+      built = capture.buildAddPlan(draft, opts);
+    } catch (e) {
+      throw new UsageError(e.message);
+    }
+    if (!extendId) {
+      const open = await openItems();
+      report.candidates = capture.findCandidates(`${draft.title} ${draft.description}`, open, { isOpen: () => true, cfg: { ...config.capture, findLimit: 5 } });
+      const dups = findDuplicates(draft.title, open, policies);
+      if (dups.length && !flags.force) report.refused = `this looks like an existing ticket (#${dups[0].id} "${dups[0].title}"). Extend it with --extend ${dups[0].id}, or pass --force to create anyway.`;
+    }
+  } else if (sub === 'done' || sub === 'drop') {
+    const [wi] = await fetch([idFlag(flags, 'id')]);
+    report.items = [short(wi)];
+    try {
+      built = sub === 'done' ? capture.buildDonePlan(wi, flags.note, opts) : capture.buildDropPlan(wi, flags.reason, opts);
+    } catch (e) {
+      throw new UsageError(e.message);
+    }
+  } else {
+    const keepId = idFlag(flags, 'keep');
+    const folded = idList(flags, 'ids');
+    const [keep, ...rest] = await fetch([keepId, ...folded.filter((i) => i !== keepId)]);
+    report.items = [short(keep), ...rest.map(short)];
+    try {
+      built = capture.buildMergePlan(keep, folded.includes(keepId) ? [keep, ...rest] : rest, opts);
+    } catch (e) {
+      throw new UsageError(e.message);
+    }
+  }
+  if (built && built.refused) report.refused = built.refused;
+  if (built) report.warnings.push(...(built.warnings || []));
+  if (built && built.plan && !report.refused) {
+    report.plan = built.plan;
+    if (flags['plan-out']) writeFile(flags['plan-out'], JSON.stringify(built.plan, null, 2));
+    report.execution = await executePlan(built.plan, { adapter: flags.execute ? adapter : null, policies, approve: approveList(flags), execute: Boolean(flags.execute),
+      snapshot: ctx.snap, config, logDir: path.join('.sage', 'logs'), now });
+  }
+  emit(flags, flags.format === 'json' ? JSON.stringify(report, null, 2) + '\n' : capture.renderItem(report));
+  if (report.refused) return 1;
+  return report.execution && report.execution.results.some((r) => r.status === 'failed') ? 2 : 0;
+}
+
+/** local-backlog --migrate: link file items to their tickets, create the missing ones, propose drift moves. */
+async function migrateLocalBacklog(flags, loaded) {
+  const { config, policies } = loaded;
+  const lb = config.localBacklog || {};
+  const now = parseNow(flags);
+  const file = path.resolve(repoPathOf(flags, config), lb.path);
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    throw new UsageError(`local backlog: ${e.message}`);
+  }
+  const snapshot = flags.snapshot ? readJson(flags.snapshot, 'snapshot') : {};
+  const { adapter, method, reason } = await createAdapter(config, loaded.validation, { snapshot });
+  if (!adapter) throw Object.assign(new Error(`local-backlog --migrate needs Azure DevOps (${reason || method})`), { exitCode: 2 });
+  const ctx = await gatherContext({ adapter, snapshot });
+  const all = await capture.listProjectItems(adapter);
+  if (all.capped) process.stderr.write(`WARNING: ${capture.capWarning()}; an item whose ticket was missed gets a second ticket — check the creates\n`);
+  const types = new Set([...all.map((w) => w.type), ...Object.values((config.capture || {}).typeByTag || {}), (config.capture || {}).defaultType].filter(Boolean));
+  for (const t of types) await ensureStates(ctx, t);
+  const onlyId = flags['local-id'] || null;
+  const m = migrate.planMigration(text, all, { config, policies, snap: ctx.snap, now, onlyId });
+  if (onlyId && !m.items) throw new UsageError(`local backlog item "${onlyId}" not found in ${lb.path}`);
+  if (flags['plan-out']) writeFile(flags['plan-out'], JSON.stringify(m.plan, null, 2));
+  const execution = await executePlan(m.plan, { adapter: flags.execute ? adapter : null, policies, approve: approveList(flags), execute: Boolean(flags.execute),
+    snapshot: ctx.snap, config, logDir: path.join('.sage', 'logs'), now });
+  // Links to tickets found by tag are a file write without an action id: they need `--approve all` or `--approve links`.
+  const approved = approveList(flags);
+  const linksApproved = approved === 'all' || approved.includes('links');
+  const toLink = linksApproved ? m.matched.map((x) => ({ id: x.id, line: x.line, adoId: x.adoId })) : [];
+  for (const r of execution.results) {
+    const a = m.plan.actions.find((x) => x.id === r.id);
+    const item = a && m.createFor.get(a.idempotencyKey);
+    if (item && r.createdId) toLink.push({ id: item.id, line: item.line, adoId: r.createdId });
+  }
+  let links;
+  if (!flags.execute) links = { status: 'dry-run', count: m.matched.length + m.plan.actions.filter((a) => a.type === 'create_work_item').length };
+  else {
+    const w = migrate.writeLinks(fs.readFileSync(file, 'utf8'), toLink, lb);
+    if (w.written.length) fs.writeFileSync(file, w.text);
+    links = { status: 'written', written: w.written, failed: w.failed, held: linksApproved ? 0 : m.matched.length };
+  }
+  const { createFor, ...rest } = m;
+  emit(flags, flags.format === 'json' ? JSON.stringify({ path: lb.path, ...rest, execution, links }, null, 2) + '\n'
+    : migrate.renderMigration(m, { path: lb.path, execution, links }) + '\n' + renderExecution(execution));
+  return execution.results.some((r) => r.status === 'failed') || (links.failed || []).length ? 2 : 0;
 }
 
 async function cmdRemind(flags) {
@@ -496,6 +676,7 @@ async function main(argv) {
     if (command === 'wiki-pages') return cmdWikiPages(flags);
     if (command === 'wiki-template') return cmdWikiTemplate(flags);
     if (command === 'local-backlog') return await cmdLocalBacklog(flags);
+    if (command === 'item') return await cmdItem(flags, args._[1]);
     if (command === 'remind') return await cmdRemind(flags);
     if (command === 'hooks') return cmdHooks(flags, args._[1]);
     if (ANALYZERS[command]) return await cmdAnalyze(command, flags);

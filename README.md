@@ -33,7 +33,8 @@ SAGE is read-only by default and never writes without your explicit approval.
 | Your own wiki skill | `azureDevOps.wiki.delegateSkill: "/wiki"` | `/sage wiki` hands over to the project's own wiki skill instead |
 | Definition of Done | `quality.definitionOfDone: docs/definition-of-done.md` | Before a ticket is closed, SAGE checks the evidence against your checklist |
 | Given / When / Then | `quality.acceptanceCriteriaFormat: gherkin` | Backlog checks and new tickets use "Given …, when …, then …" acceptance criteria |
-| Local backlog file | `localBacklog.path: docs/backlog.md` | `sage local-backlog` compares the file with the board; `sage local-backlog --sync` moves linked tickets forward to the file's status (with approval); `sage start --local-id B-12` links an item to its ticket |
+| Local backlog file | `localBacklog.path: docs/backlog.md` | `sage local-backlog` compares the file with the board; `sage local-backlog --sync` moves linked tickets forward to the file's status (with approval); `sage start --local-id B-12` links an item to its ticket; `sage local-backlog --migrate` moves the whole file to the board one time (links, creates the missing tickets, with approval) |
+| Backlog capture | `capture.typeByTag` (tag → work item type), `capture.tags`, `capture.iterationPath` | `/sage backlog add …` creates the ticket with the right type and tags in the backlog, not in a sprint |
 | Work notes | `notes.dirs: [docs/sessions]` | The closing comment on a ticket is drafted from the "Outcome" section of the newest note that mentions it |
 
 ## Architecture (summary)
@@ -150,7 +151,7 @@ Slash commands, with one example each:
 | `/sage audit` | Read-only check of the sprint board: missing details, stale or blocked tickets, workload | `/sage audit stale 5` |
 | `/sage health` | Mid-sprint check: risks, blockers and up to 5 suggestions | `/sage health Sprint 4` |
 | `/sage plan-sprint` | Sprint planning data: past speed, team capacity, ready backlog, draft sprint goals | `/sage plan-sprint Sprint 5` |
-| `/sage backlog` | Finds unclear or unready backlog items and suggests better wording | `/sage backlog top 10` |
+| `/sage backlog` | Finds unclear or unready backlog items and suggests better wording. `add`, `find`, `done`, `drop`, `merge` keep the backlog on the board (find a ticket first, then extend it or add a new one) | `/sage backlog top 10`, `/sage backlog add login fails on mobile` |
 | `/sage code-to-board` | Matches code work to tickets and finds work that has no ticket | `/sage code-to-board 14` (last 14 days) |
 | `/sage retro` | Facts and discussion questions for the sprint retrospective | `/sage retro Sprint 4` |
 | `/sage pulse` | One-page project status report | `/sage pulse leadership` |

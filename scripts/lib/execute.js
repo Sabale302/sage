@@ -8,6 +8,9 @@
  *  - re-reads the target first; rev/state drift => skip
  *  - comment dedupe against live comments
  *  - never writes a state outside verified process states or in protected.neverTransitionTo
+ *    (except a per-module protected.allowTransitionTo entry, e.g. backlog-drop → Removed)
+ *  - create_work_item may carry a final state: create first, then move (Azure DevOps refuses some types
+ *    created directly in a closed state), and links (relations) added with the create
  *  - queue_pipeline_run: branch refs only; skipped when a run is already queued/running or the commit
  *    already passed; never cancels, deletes or edits pipelines
  *  - never deletes; verifies every write by reading back; one failure never stops the others
@@ -18,7 +21,7 @@ const path = require('path');
 const { isDuplicate, extractRef } = require('./comments');
 const { stripHtml } = require('./util');
 const { verifiedStates, CATEGORIES } = require('./states');
-const { ACTION_TYPES } = require('./plan');
+const { ACTION_TYPES, isProtectedTarget } = require('./plan');
 
 const lc = (s) => String(s || '').toLowerCase();
 
@@ -60,6 +63,7 @@ function missingDescription(fields = {}, policies = {}) {
 
 async function runAction(a, { adapter, policies, snapshot, config, plan, now }) {
   const prot = policies.protected || {};
+  const module = plan.module;
   const ctx = plan.context || {};
   switch (a.type) {
     case 'add_comment': {
@@ -81,7 +85,7 @@ async function runAction(a, { adapter, policies, snapshot, config, plan, now }) 
       if (Number.isInteger(expectedRev) && Number.isInteger(wi.rev) && wi.rev !== expectedRev) return { status: 'skipped', detail: `rev drift: item is at rev ${wi.rev}, plan expected ${expectedRev}` };
       if (from && lc(wi.state) !== lc(from)) return { status: 'skipped', detail: `state drift: item is ${wi.state}, plan expected ${from}` };
       if (lc(wi.state) === lc(to)) return { status: 'skipped', detail: `already in state ${to}` };
-      if ((prot.neverTransitionTo || []).some((s) => lc(s) === lc(to))) return { status: 'skipped', detail: `${to} is in protected.neverTransitionTo` };
+      if (isProtectedTarget(to, module, policies)) return { status: 'skipped', detail: `${to} is in protected.neverTransitionTo` };
       const valid = await knownStates(wi.type, snapshot, config, adapter);
       if (!valid.some((s) => lc(s) === lc(to))) return { status: 'skipped', detail: `"${to}" is not a verified state for ${wi.type}` };
       await adapter.updateWorkItem(a.workItemId, [{ field: 'System.State', value: to }], { expectedRev: wi.rev });
@@ -104,11 +108,30 @@ async function runAction(a, { adapter, policies, snapshot, config, plan, now }) 
       return { status: 'applied', detail: `updated ${Object.keys(fields).join(', ')}`, verified };
     }
     case 'create_work_item': {
-      const missing = missingDescription(a.payload.fields, policies);
+      const { type, fields = {}, parentId, relations = [], state } = a.payload;
+      const missing = missingDescription(fields, policies);
       if (missing) return { status: 'skipped', detail: missing };
-      const created = await adapter.createWorkItem(a.payload.type, a.payload.fields || {}, { parentId: a.payload.parentId });
-      const back = await adapter.getWorkItem(created.id);
-      return { status: 'applied', detail: `created ${a.payload.type} ${created.id}`, verified: back.title === (a.payload.fields || {})['System.Title'], createdId: created.id };
+      if (state) {
+        if (isProtectedTarget(state, module, policies)) return { status: 'skipped', detail: `${state} is in protected.neverTransitionTo` };
+        const valid = await knownStates(type, snapshot, config, adapter);
+        if (!valid.some((s) => lc(s) === lc(state))) return { status: 'skipped', detail: `"${state}" is not a verified state for ${type}` };
+      }
+      const created = await adapter.createWorkItem(type, fields, { parentId, relations });
+      let back = await adapter.getWorkItem(created.id);
+      let detail = `created ${type} ${created.id}`;
+      const hasRel = (w, r) => (w.relations || []).some((x) => x.kind === r.kind && x.targetId === r.targetId);
+      let verified = back.title === fields['System.Title'] && relations.every((r) => hasRel(back, r));
+      if (state && lc(back.state) !== lc(state)) {
+        try {
+          await adapter.updateWorkItem(created.id, [{ field: 'System.State', value: state }], { expectedRev: back.rev });
+          back = await adapter.getWorkItem(created.id);
+          detail += `, moved to ${state}`;
+          verified = verified && lc(back.state) === lc(state);
+        } catch (e) {
+          return { status: 'applied', detail: `${detail}, but the move to ${state} failed: ${e.message}`, verified: false, createdId: created.id };
+        }
+      }
+      return { status: 'applied', detail, verified, createdId: created.id };
     }
     case 'add_link': {
       const { kind, targetId, prId } = a.payload;
@@ -179,7 +202,11 @@ function describe(a) {
     case 'add_comment': return `would add a comment to #${a.workItemId} (${String(a.payload.html).length} chars)`;
     case 'add_link': return `would link #${a.workItemId} to ${a.payload.kind === 'pullRequest' ? `PR ${a.payload.prId}` : `${a.payload.kind} ${a.payload.targetId}`}`;
     case 'update_fields': return `would update ${Object.keys(a.payload.fields || {}).join(', ')} on #${a.workItemId}`;
-    case 'create_work_item': return `would create ${a.payload.type} "${(a.payload.fields || {})['System.Title'] || ''}"`;
+    case 'create_work_item': {
+      const p = a.payload;
+      const extra = [p.state ? `then move it to ${p.state}` : '', (p.relations || []).length ? `with ${p.relations.length} link(s)` : ''].filter(Boolean).join(', ');
+      return `would create ${p.type} "${(p.fields || {})['System.Title'] || ''}"${extra ? ` (${extra})` : ''}`;
+    }
     case 'update_wiki': return `would update wiki page ${a.payload.path}`;
     case 'queue_pipeline_run': {
       const p = a.payload || {};

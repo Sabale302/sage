@@ -397,9 +397,13 @@ class AzureDevOpsAdapter {
     for (const o of fieldOps) patch.push({ op: 'add', path: `/fields/${o.field}`, value: o.value });
     return this.patch(id, patch);
   }
-  async createWorkItem(type, fields, { parentId } = {}) {
+  async createWorkItem(type, fields, { parentId, relations = [] } = {}) {
     const patch = Object.entries(fields).map(([field, value]) => ({ op: 'add', path: `/fields/${field}`, value }));
     if (parentId) patch.push({ op: 'add', path: '/relations/-', value: { rel: KIND_REL.parent, url: `${this.org}/_apis/wit/workItems/${parentId}` } });
+    for (const r of relations) {
+      if (!KIND_REL[r.kind] || r.kind.startsWith('duplicate') || r.kind === 'parent') throw new AdoError(`unsupported relation kind ${r.kind}`);
+      patch.push({ op: 'add', path: '/relations/-', value: { rel: KIND_REL[r.kind], url: `${this.org}/_apis/wit/workItems/${r.targetId}` } });
+    }
     const r = await this.t.request('POST', this.url(`${this.p()}/_apis/wit/workitems/$${enc(type)}`), { body: patch, contentType: 'application/json-patch+json' });
     return normalizeWorkItem(r.json, this.fields, this.webBase);
   }
