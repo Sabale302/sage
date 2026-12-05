@@ -147,6 +147,20 @@ function analyze(snapshot, { config, policies }) {
         recommendation: `Re-parent ${wiLabel(wi)} under a ${allowed.join(' / ')}.`, confidence: 1 });
     }
   }
+  // A parent in a Proposed state while a child already started or finished (all children, closed ones too).
+  const behind = new Map();
+  for (const child of snapshot.workItems || []) {
+    const parent = child.parentId ? wiMap.get(child.parentId) : null;
+    if (!parent || !S.isProposed(parent) || S.isProposed(child) || S.isRemoved(child)) continue;
+    if (!behind.has(parent.id)) behind.set(parent.id, { parent, children: [] });
+    behind.get(parent.id).children.push(child);
+  }
+  for (const { parent, children } of behind.values()) {
+    F.add({ rule: 'parent-behind-child', severity: 'low', title: `${wiLabel(parent)} is ${parent.state} but its children already started`,
+      workItemIds: [parent.id, ...children.map((c) => c.id)], source: 'azure-boards',
+      evidence: children.map((c) => `child ${wiLabel(c)} is ${c.state}`),
+      recommendation: `Move ${wiLabel(parent)} to its started state (workItems.transitions.workStarted).`, confidence: 1 });
+  }
   if (snapshot.workItems && snapshot.workItems.some((w) => w.parentId && !wiMap.has(w.parentId))) {
     gaps.push('some parent work items were not in the snapshot — their hierarchy was not validated');
   }

@@ -5,6 +5,16 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-05
+
+### Added
+- **Audit rule `parent-behind-child` (low):** a parent in a Proposed state while a child is in progress, resolved or completed. One finding for each parent, with the started children as evidence. Before, no rule compared a parent's state with its children's states, so a new Epic stayed "New" above an Active Feature and nothing reported it (`scripts/lib/analyze/backlog.js`, `references/audit-rules.md`, tests).
+- **`sage item parent --id N --parent M`:** makes #M the parent of #N. A work item has one parent, so the old parent link goes in the same update. The `workItems.hierarchy` type check applies (a warning, or refused with `parentRule: refuse`). Refused when #M is removed or already the parent; warns when #M is finished, or still Proposed while #N has started. The executor skips the move when the parent changed after the plan. Before, a re-parent needed raw `az` calls (`scripts/lib/capture.js`, `scripts/sage.js`, `scripts/lib/execute.js`, `scripts/lib/adapters/azure-devops.js`, `scripts/lib/adapters/mock.js`, `commands/sage-backlog.md`, `SKILL.md`, `references/engine-contract.md`, tests).
+
+### Changed
+- **A new parent of started work starts in the started state:** `workflows/start-work.md` (step 1b) and `workflows/backlog-capture.md` say to move a new parent to `workItems.transitions.workStarted` when a child is already in progress or done. Never leave a parent in a Proposed state above started work.
+- The plan table shows an `add_link` of kind `related` or `parent` as `<kind> #<id>`, not as "link PR" (`scripts/lib/report.js`).
+
 ## [1.6.0] — 2026-12-05
 
 ### Added

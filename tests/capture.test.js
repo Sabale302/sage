@@ -186,6 +186,53 @@ test('item merge: keep gets the copied text + links; folded get a pointer + Remo
   assert.equal(s.adapter.snapshot.workItems.find((w) => w.id === 109).state, 'Removed');
 });
 
+test('item parent: replaces the old parent in one update; type check, refusals and warnings', async () => {
+  const s = setup();
+  assert.throws(() => CAP.buildParentPlan(wi(s, 111), wi(s, 111), s.opts), /its own parent/);
+  assert.match(CAP.buildParentPlan(wi(s, 110), wi(s, 102), s.opts).refused, /already the parent/);
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 115), s.opts).refused, /was removed/);
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 10), s.opts).warnings.join('\n'), /parent #10 has type Epic; Task needs a parent of type/);
+  const strict = { ...s.opts, config: { ...s.opts.config, workItems: { ...s.opts.config.workItems, parentRule: 'refuse' } } };
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 10), strict).refused, /parent #10 has type Epic/);
+  assert.match(CAP.buildParentPlan(wi(s, 111), wi(s, 104), s.opts).warnings.join('\n'), /already finished/);
+  assert.match(CAP.buildParentPlan(wi(s, 110), wi(s, 107), s.opts).warnings.join('\n'), /#107 is still "New" while #110 is "In Progress"/);
+
+  const p = CAP.buildParentPlan(wi(s, 111), wi(s, 102), s.opts);
+  assert.equal(p.plan.module, 'backlog-parent');
+  assert.deepEqual(p.warnings, []);
+  assert.deepEqual(p.plan.actions.map((a) => [a.type, a.workItemId, a.payload]), [['add_link', 111, { kind: 'parent', targetId: 102, fromParentId: 20 }]]);
+  const dry = await run(s, p.plan, false);
+  assert.match(dry.results[0].detail, /would set the parent of #111 to 102 \(was 20\)/);
+  const r = await run(s, p.plan);
+  assert.equal(r.results[0].status, 'applied', JSON.stringify(r.results));
+  assert.equal(r.results[0].verified, true);
+  assert.equal(live(s, 111).parentId, 102);
+  assert.deepEqual(live(s, 111).relations.filter((x) => x.kind === 'parent'), [{ kind: 'parent', targetId: 102 }], 'one parent link only');
+  assert.equal((await run(s, p.plan)).results[0].status, 'skipped', 'a re-run is a no-op');
+
+  const s2 = setup();
+  const p2 = CAP.buildParentPlan(wi(s2, 111), wi(s2, 102), s2.opts);
+  await s2.adapter.setParent(111, 101);
+  const drift = await run(s2, p2.plan);
+  assert.equal(drift.results[0].status, 'skipped');
+  assert.match(drift.results[0].detail, /parent changed since the plan \(now #101, planned #20\)/);
+  assert.equal(live(s2, 111).parentId, 101, 'the newer parent stays');
+});
+
+test('cli: item parent previews; bad ids stop', () => {
+  const { dir, base } = cliDir();
+  const ok = sage(['item', 'parent', ...base, '--id', '111', '--parent', '102'], dir);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /waiting for approval/);
+  assert.match(ok.stdout, /#20 .*\(old parent\)/);
+  const self = sage(['item', 'parent', ...base, '--id', '111', '--parent', '111'], dir);
+  assert.equal(self.status, 1);
+  assert.match(self.stderr, /its own parent/);
+  const missing = sage(['item', 'parent', ...base, '--id', '111'], dir);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /--parent <work item id> is required/);
+});
+
 test('renderItem: find, refusal and next step', () => {
   assert.match(CAP.renderItem({ command: 'find', text: 'x', candidates: [] }), /Judge by meaning/);
   const txt = CAP.renderItem({ command: 'add', refused: 'looks like #1', warnings: ['w'], candidates: [{ id: 1, title: 't', state: 'New', similarity: 0.9 }] });

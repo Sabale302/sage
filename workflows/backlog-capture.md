@@ -35,6 +35,9 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
    Every type in `workItems.requireParent` needs a `--parent` of a type in `workItems.hierarchy` (with
    `workItems.parentRule: refuse` the engine stops without one). Ask the user for the parent; never offer
    "no parent" for such a type. A new parent (for example a new Feature or Epic) needs its own draft and approval.
+   A new parent of work that is already started starts in the started state
+   (`workItems.transitions.workStarted`). Never leave a parent in a Proposed state while a child is in
+   progress or done.
 4. **Link.** Search again for tickets the new one touches: the same module or file, one that blocks or
    unblocks it, a follow-up of the same work. Put them in `--related` (on add or extend). Show the links in
    the plan.
@@ -43,13 +46,14 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
 
 Report in one line: "extended #N", or "added #N, related #A, #B", or "added #N, nothing related found".
 
-## Done, drop, merge
+## Done, drop, merge, parent
 
 | Request | Command | What it does |
 |---|---|---|
 | The work is done | `sage item done --id N [--note "outcome"]` | Outcome comment, then the completion state (honours `workItems.transitions.qaSignOff`) |
 | The work is not needed | `sage item drop --id N --reason "why"` | Reason comment, then the removed state |
 | Two tickets are the same work | `sage item merge --keep N --ids A,B` | N gets one comment that copies the title and description of A and B, plus `related` links; A and B get "Merged into #N" and move to the removed state |
+| The ticket sits under the wrong parent | `sage item parent --id N --parent M` | M becomes the parent of N; the old parent link goes in the same update. The type check of `workItems.hierarchy` applies (`workItems.parentRule: refuse` stops a wrong type) |
 
 - A ticket that is already finished or removed is refused ("nothing to drop").
 - Drop and merge are the only workflows that may move a ticket to the removed state. They use the plan

@@ -1,6 +1,6 @@
 {
   "name": "sage-scrum-engine",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "S.A.G.E. — Scrum Automation & Governance Engine. A Claude Code skill plus a zero-dependency Node engine for Azure DevOps Scrum operations.",
   "private": true,
   "license": "MIT",

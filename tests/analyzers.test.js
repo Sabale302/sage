@@ -121,6 +121,18 @@ test('backlog: quality, hierarchy, suggestions only', () => {
   assert.match(H.findRule(r, 'missing-acceptance-criteria', 108)[0].suggestion, /Given <context>/);
 });
 
+test('backlog: parent-behind-child flags a Proposed parent of started or finished children', () => {
+  assert.equal(H.findRule(backlog.analyze(H.snapshot(), H.ctx()), 'parent-behind-child', 20).length, 0, 'an In Progress parent is fine');
+  const s = H.snapshot();
+  s.workItems.find((w) => w.id === 20).state = 'New';
+  const [f] = H.findRule(backlog.analyze(s, H.ctx()), 'parent-behind-child', 20);
+  assert.ok(f, 'a New Feature with started children is flagged');
+  assert.equal(f.severity, 'low');
+  assert.ok(f.workItemIds.includes(101) && f.workItemIds.includes(104), 'started and finished children are listed');
+  for (const id of [107, 103, 115]) assert.ok(!f.workItemIds.includes(id), `#${id} (Proposed or Removed) is not listed`);
+  assert.equal(H.findRule(backlog.analyze(s, H.ctx()), 'parent-behind-child', 10).length, 0, 'an In Progress Epic is fine');
+});
+
 test('backlog: missing-priority proposes a value only from parent evidence', () => {
   const r = backlog.analyze(H.snapshot(), H.ctx());
   const withParent = H.findRule(r, 'missing-priority', 107)[0];

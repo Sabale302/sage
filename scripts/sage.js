@@ -90,6 +90,7 @@ Commands:
   item done --id N [--note "outcome"]      Outcome comment + completion state
   item drop --id N --reason "why"          Reason comment + Removed (approval needed)
   item merge --keep N --ids 2,3            Copy 2,3 into N (comment + related links); 2,3 → Removed
+  item parent --id N --parent M            Make M the parent of N (replaces the old parent; hierarchy type check)
         item flags: [--approve A-001|all] [--execute] [--plan-out <file>] [--format json]
   remind [--hook]                Short read-only reminders: branch ticket, open tickets, merged-but-open, open PR
   hooks install|uninstall [--user]
@@ -493,9 +494,13 @@ function areaFlag(flags) {
   return area;
 }
 
-/** `item find|add|done|drop|merge`: the backlog lives on the board. */
+/** `item find|add|done|drop|merge|parent`: the backlog lives on the board. */
 async function cmdItem(flags, sub) {
-  if (!['find', 'add', 'done', 'drop', 'merge'].includes(sub)) throw new UsageError('usage: item find|add|done|drop|merge [flags] (see --help)');
+  if (!['find', 'add', 'done', 'drop', 'merge', 'parent'].includes(sub)) throw new UsageError('usage: item find|add|done|drop|merge|parent [flags] (see --help)');
+  if (sub === 'parent') {
+    idFlag(flags, 'id');
+    idFlag(flags, 'parent');
+  }
   const loaded = loadCfg(flags);
   const { config, policies } = loaded;
   const now = parseNow(flags);
@@ -556,6 +561,15 @@ async function cmdItem(flags, sub) {
     } catch (e) {
       throw new UsageError(e.message);
     }
+  } else if (sub === 'parent') {
+    const id = idFlag(flags, 'id');
+    const parentId = idFlag(flags, 'parent');
+    if (id === parentId) throw new UsageError(`#${id} cannot be its own parent`);
+    const [wi, parent] = await fetch([id, parentId]);
+    report.items = [short(wi), short(parent)];
+    const old = wi.parentId && wi.parentId !== parentId ? (await adapter.getWorkItems([wi.parentId]))[0] : null;
+    if (old) report.items.push({ ...short(old), title: `${old.title} (old parent)` });
+    built = capture.buildParentPlan(wi, parent, opts);
   } else {
     const keepId = idFlag(flags, 'keep');
     const folded = idList(flags, 'ids');

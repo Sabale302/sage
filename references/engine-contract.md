@@ -125,6 +125,8 @@ Every analyzer returns `{ findings: Finding[], metrics: object, gaps: string[] }
     //                     "state": "Closed|null", "relations": [{ "kind": "related", "targetId": 12 }] }
     //                     (state: create, then move; relations: links added with the create)
     // add_link:         { "kind": "parent|related|predecessor|successor|pullRequest", "targetId": 50, "prId": 42 }
+    //                     (kind parent: also "fromParentId": 40|null, the parent the plan saw; the executor replaces
+    //                     that parent link in one update, and skips when the parent changed since the plan)
     // update_wiki:      { "path": "/Setup", "content": "full new markdown", "eTag": "\"...\"", "summary": "what changed" }
     // queue_pipeline_run: { "definitionId": 12, "definitionName": "CI", "sourceBranch": "refs/heads/main", "sourceVersion": "<sha>|null" }
     //                     (workItemId is null)
@@ -187,6 +189,7 @@ canceled, deleted or edited.
 | `item done --id N [--note ".."]` | Plan module `backlog-done`: outcome comment + completion state (`qaSignOff`). Refused for a finished or removed ticket | **only with --execute + --approve** |
 | `item drop --id N --reason ".."` | Plan module `backlog-drop`: reason comment + removed state (allowed by `allowTransitionTo`). Reason required | **only with --execute + --approve** |
 | `item merge --keep N --ids A,B` | Plan module `backlog-merge`: on N, one comment that copies the title and description of A, B + `related` links; on A, B: "Merged into #N" + removed state | **only with --execute + --approve** |
+| `item parent --id N --parent M` | Plan module `backlog-parent`: one `add_link` of kind `parent` (#M replaces the old parent of #N). The `workItems.hierarchy` type check applies: a warning, or refused with `parentRule: refuse`. Refused when #M is removed or already the parent; warns when #M is finished, or Proposed while #N has started | **only with --execute + --approve** |
 | `remind [--hook]` | Reminders: ticket of the current branch, my open tickets, merged-but-not-done, open PR. `--hook`: one short line, time-limited, always exit 0 | no |
 | `hooks install\|uninstall [--user] [--repo path]` | Add/remove a Claude Code `SessionStart` hook running `remind --hook` in `<repo>/.claude/settings.json` (or `~/.claude/settings.json` with `--user`); never overwrites unreadable JSON | local file |
 

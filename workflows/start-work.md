@@ -109,6 +109,9 @@ Set in `policies.yaml` → `startWork.approval`:
    it. Never create an Epic without the user's approval. Every type in `workItems.requireParent` needs a
    parent of a type in `workItems.hierarchy`. A new Feature therefore needs an Epic: pick an open Epic, or
    draft a new Epic and create it only after the user approves. Never offer "no parent" for such a type.
+   A new parent of work that is already started starts in the started state
+   (`workItems.transitions.workStarted`). Never leave a parent in a Proposed state while a child is in
+   progress or done. To move a ticket under another parent, use `sage item parent --id <N> --parent <M>`.
 1c. **Extend before you add.** Search the open tickets in the matching area (title words, error text, file
    paths, `b-<id>` tag) and, if the team keeps a local backlog (`localBacklog.path`), its open items. If one
    already covers the work, propose to start that ticket (or add the new detail to it as a comment) instead

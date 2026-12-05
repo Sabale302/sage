@@ -136,6 +136,17 @@ async function runAction(a, { adapter, policies, snapshot, config, plan, now }) 
     case 'add_link': {
       const { kind, targetId, prId } = a.payload;
       const wi = await adapter.getWorkItem(a.workItemId);
+      if (kind === 'parent') {
+        // One parent only: replace the parent the plan saw (fromParentId, null = none), never another one.
+        if (wi.parentId === targetId) return { status: 'skipped', detail: `#${targetId} is already the parent` };
+        const planned = a.payload.fromParentId ?? null;
+        if ((wi.parentId ?? null) !== planned) {
+          return { status: 'skipped', detail: `parent changed since the plan (now ${wi.parentId ? `#${wi.parentId}` : 'none'}, planned ${planned ? `#${planned}` : 'none'})` };
+        }
+        await adapter.setParent(a.workItemId, targetId);
+        const back = await adapter.getWorkItem(a.workItemId);
+        return { status: 'applied', detail: `set parent to ${targetId}${planned ? ` (was ${planned})` : ''}`, verified: back.parentId === targetId };
+      }
       const has = (w) => (w.relations || []).some((r) => (kind === 'pullRequest' ? r.kind === 'pullRequest' && r.prId === prId : r.kind === kind && r.targetId === targetId));
       if (has(wi)) return { status: 'skipped', detail: 'link already exists' };
       if (kind === 'pullRequest') await adapter.addPullRequestLink(a.workItemId, { projectId: ctx.projectId, repositoryId: ctx.repositoryId, prId });
@@ -200,7 +211,8 @@ function describe(a) {
   switch (a.type) {
     case 'update_state': return `would change #${a.workItemId} state ${a.payload.from} -> ${a.payload.to}`;
     case 'add_comment': return `would add a comment to #${a.workItemId} (${String(a.payload.html).length} chars)`;
-    case 'add_link': return `would link #${a.workItemId} to ${a.payload.kind === 'pullRequest' ? `PR ${a.payload.prId}` : `${a.payload.kind} ${a.payload.targetId}`}`;
+    case 'add_link': if (a.payload.kind === 'parent') return `would set the parent of #${a.workItemId} to ${a.payload.targetId}${a.payload.fromParentId ? ` (was ${a.payload.fromParentId})` : ''}`;
+      return `would link #${a.workItemId} to ${a.payload.kind === 'pullRequest' ? `PR ${a.payload.prId}` : `${a.payload.kind} ${a.payload.targetId}`}`;
     case 'update_fields': return `would update ${Object.keys(a.payload.fields || {}).join(', ')} on #${a.workItemId}`;
     case 'create_work_item': {
       const p = a.payload;

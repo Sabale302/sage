@@ -166,6 +166,18 @@ class MockAdapter {
     return clone(wi);
   }
 
+  async setParent(id, parentId) {
+    this._maybeFail('setParent', id);
+    const wi = this._wi(id);
+    this._wi(parentId);
+    wi.relations = (wi.relations || []).filter((r) => r.kind !== 'parent');
+    wi.relations.push({ kind: 'parent', targetId: parentId });
+    wi.parentId = parentId;
+    bumpRev(wi);
+    this.writes.push({ op: 'setParent', id, parentId });
+    return clone(wi);
+  }
+
   async addPullRequestLink(id, { prId }) {
     this._maybeFail('addPullRequestLink', id);
     const wi = this._wi(id);

@@ -49,7 +49,8 @@ velocity **only** from `snapshot.history.sprints`; otherwise a gap "insufficient
 | `missing-description` | medium | Description shorter than `minDescriptionLength` | length | Describe problem/users/outcome (outline suggestion) | no | — |
 | `missing-priority` | low | Priority empty | empty field; parent, blocked-item or backlog-order evidence when present | Confirm the proposed priority (suggestion text, `data.proposedPriority`), else ask the PO | no | — |
 | `missing-parent` | low | Type in `workItems.requireParent` without parent | expected parent types | Link to Feature/Epic | no | — |
-| `invalid-hierarchy` | medium | Parent type not allowed by `workItems.hierarchy[type]` | parent, allowed types | Re-parent | no | — |
+| `invalid-hierarchy` | medium | Parent type not allowed by `workItems.hierarchy[type]` | parent, allowed types | Re-parent (`sage item parent`) | no | — |
+| `parent-behind-child` | low | Parent in a Proposed state while a child is InProgress, Resolved or Completed | child states | Move the parent to its started state | no | — |
 
 (`missing-acceptance-criteria`, `missing-estimate`, `unassigned-sprint-item`, `duplicate-title` are shared — see above.)
 

@@ -103,7 +103,7 @@ Then help the user fill `.sage/config.yaml` (`azureDevOps.organization` = `https
 | "plan the next sprint" | `workflows/sprint-management.md` (planning) | `plan-sprint` |
 | "review backlog for poor-quality tickets" | `workflows/backlog-refinement.md` | `backlog` |
 | "add this to the backlog", "log this as a bug", "is there a ticket for …" | `workflows/backlog-capture.md` (find first, then extend or add) | `item find` / `item add` |
-| "mark #123 done", "drop #123", "merge #12 into #10" | `workflows/backlog-capture.md` (approval first) | `item done` / `item drop` / `item merge` |
+| "mark #123 done", "drop #123", "merge #12 into #10", "move #12 under #10" | `workflows/backlog-capture.md` (approval first) | `item done` / `item drop` / `item merge` / `item parent` |
 | "move our backlog file to the board" | `workflows/backlog-capture.md` (one-time migration, per-item review) | `local-backlog --migrate` |
 | "update the wiki based on latest code changes" | `workflows/wiki-sync.md` | `wiki` |
 | "untracked changes that should have tickets" | `workflows/code-to-board.md` | `code-to-board` |

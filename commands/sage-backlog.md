@@ -1,6 +1,6 @@
 ---
-description: Backlog refinement, and backlog capture on the board: add, find, done, drop, merge, migrate a local backlog file
-argument-hint: [add|find|done|drop|merge|migrate …] | [top N | area path | #ids]
+description: Backlog refinement, and backlog capture on the board: add, find, done, drop, merge, parent, migrate a local backlog file
+argument-hint: [add|find|done|drop|merge|parent|migrate …] | [top N | area path | #ids]
 ---
 
 Use the **sage** skill (S.A.G.E. — Scrum Automation & Governance Engine). Resolve `<skill-dir>` (the
@@ -14,9 +14,10 @@ Pick the path from the first word of the arguments:
 |---|---|---|
 | `add` | `workflows/backlog-capture.md` (Add: find, judge by meaning, extend or add, link) | `sage item find`, then `sage item add` |
 | `find` | `workflows/backlog-capture.md` (Add, steps 1–2 only; read-only) | `sage item find --text "…"` |
-| `done` | `workflows/backlog-capture.md` (Done, drop, merge) | `sage item done --id N [--note "…"]` |
-| `drop` | `workflows/backlog-capture.md` (Done, drop, merge) | `sage item drop --id N --reason "…"` |
-| `merge` | `workflows/backlog-capture.md` (Done, drop, merge) | `sage item merge --keep N --ids A,B` |
+| `done` | `workflows/backlog-capture.md` (Done, drop, merge, parent) | `sage item done --id N [--note "…"]` |
+| `drop` | `workflows/backlog-capture.md` (Done, drop, merge, parent) | `sage item drop --id N --reason "…"` |
+| `merge` | `workflows/backlog-capture.md` (Done, drop, merge, parent) | `sage item merge --keep N --ids A,B` |
+| `parent` | `workflows/backlog-capture.md` (Done, drop, merge, parent) | `sage item parent --id N --parent M` |
 | `migrate` | `workflows/backlog-capture.md` (Move a local backlog file to the board) | `sage local-backlog --migrate` |
 | anything else, or nothing | `workflows/backlog-refinement.md` (refinement, below) | `sage backlog` |
 

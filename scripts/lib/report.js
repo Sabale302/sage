@@ -68,7 +68,7 @@ function actionsSection(plan) {
   if (plan.actions.length) {
     out.push('| ID | Type | Work item | Change | Confidence | Approval | Finding | Reason |', '|---|---|---|---|---|---|---|---|');
     for (const a of plan.actions) {
-      const change = a.type === 'update_state' ? `${a.payload.from} → ${a.payload.to}` : a.type === 'add_link' ? `link PR ${a.payload.prId || a.payload.targetId}`
+      const change = a.type === 'update_state' ? `${a.payload.from} → ${a.payload.to}` : a.type === 'add_link' ? (a.payload.kind === 'pullRequest' ? `link PR ${a.payload.prId}` : `${a.payload.kind} #${a.payload.targetId}`)
         : a.type === 'update_wiki' ? a.payload.path : a.type === 'add_comment' ? 'evidence comment'
           : a.type === 'queue_pipeline_run' ? `run ${a.payload.definitionName || `definition ${a.payload.definitionId}`} on ${String(a.payload.sourceBranch || '').replace(/^refs\/heads\//, '')}` : a.type;
       out.push(`| ${a.id} | ${a.type} | ${a.workItemId ? `#${a.workItemId}` : ''} | ${cell(change)} | ${a.confidence} | ${a.approval} | ${a.findingId} | ${cell(truncate(a.reason, 90))} |`);

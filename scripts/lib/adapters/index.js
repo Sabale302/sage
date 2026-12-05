@@ -23,6 +23,7 @@
  *     updateWorkItem(id, [{field, value}], {expectedRev}) -> WorkItem
  *     createWorkItem(type, fields, {parentId}) -> WorkItem
  *     addRelation(id, kind, targetId)          -> WorkItem
+ *     setParent(id, parentId)                  -> WorkItem  (replaces the old parent link in one update)
  *     addPullRequestLink(id, {projectId, repositoryId, prId}) -> WorkItem
  *     updateWikiPage(path, content, eTag)      -> {path, content, eTag}
  *     queueBuild({definitionId, sourceBranch, sourceVersion}) -> PipelineRun  (queue only: never cancel/delete/edit)

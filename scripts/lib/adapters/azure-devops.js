@@ -411,6 +411,18 @@ class AzureDevOpsAdapter {
     if (!KIND_REL[kind] || kind.startsWith('duplicate')) throw new AdoError(`unsupported relation kind ${kind}`);
     return this.patch(id, [{ op: 'add', path: '/relations/-', value: { rel: KIND_REL[kind], url: `${this.org}/_apis/wit/workItems/${targetId}` } }]);
   }
+  /**
+   * Make parentId the parent of id. A work item has one parent, so the old parent link (if any) is removed in
+   * the same patch. The patch tests the revision it read, so a change in between fails (HTTP 412).
+   */
+  async setParent(id, parentId) {
+    const raw = await this.get(`${this.p()}/_apis/wit/workitems/${id}`, { $expand: 'relations' });
+    const old = (raw.relations || []).findIndex((r) => r.rel === KIND_REL.parent);
+    const patch = [{ op: 'test', path: '/rev', value: raw.rev }];
+    if (old >= 0) patch.push({ op: 'remove', path: `/relations/${old}` });
+    patch.push({ op: 'add', path: '/relations/-', value: { rel: KIND_REL.parent, url: `${this.org}/_apis/wit/workItems/${parentId}` } });
+    return this.patch(id, patch);
+  }
   async addPullRequestLink(id, { projectId, repositoryId, prId }) {
     if (!projectId || !repositoryId) throw new AdoError('projectId and repositoryId are required to link a pull request');
     const url = `vstfs:///Git/PullRequestId/${projectId}%2F${repositoryId}%2F${prId}`;

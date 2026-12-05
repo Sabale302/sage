@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Backlog capture on the board: `sage item find|add|done|drop|merge`. The board is the backlog.
+ * Backlog capture on the board: `sage item find|add|done|drop|merge|parent`. The board is the backlog.
  *
  *   find   rank open tickets by word overlap with a text (the agent then judges by meaning)
  *   add    create a ticket (type from capture.typeByTag), or --extend an existing one with a comment;
@@ -10,6 +10,7 @@
  *          exception that still needs approval)
  *   merge  keep one ticket: copy each folded ticket's text into one comment on it + related links;
  *          each folded ticket gets "Merged into #N" and moves to Removed (module backlog-merge)
+ *   parent set the parent of a ticket (replaces the old parent link; workItems.hierarchy type check)
  *
  * Plan builders are pure. Board writes go through lib/plan.js + lib/execute.js (dry-run, approval, drift checks,
  * action log), like every other SAGE write.
@@ -275,7 +276,30 @@ function buildMergePlan(keep, folded, { config, policies, snap, now = new Date()
   return { plan: planOf(actions, 'backlog-merge', { policies, snap, now }), warnings };
 }
 
-const STATUS_WORDS = { applied: 'done', 'dry-run': 'would do', 'not-approved': 'waiting for approval', skipped: 'skipped', failed: 'FAILED' };
+/**
+ * `item parent`: make `parent` the parent of `wi` (one add_link of kind parent; the executor replaces the old
+ * parent link in the same update). The type check of workItems.hierarchy applies, as in `item add`.
+ */
+function buildParentPlan(wi, parent, { config, policies, snap, now = new Date() }) {
+  if (wi.id === parent.id) throw new Error(`#${wi.id} cannot be its own parent`);
+  if (wi.parentId === parent.id) return { refused: `#${parent.id} is already the parent of #${wi.id}.` };
+  const cat = (w) => states.categoryOf(w.state, w.type, snap, config);
+  if (cat(parent) === 'Removed') return { refused: `#${parent.id} was removed ("${parent.state}"); pick an open parent.` };
+  const problem = parentProblem(wi.type, parent, config);
+  if (problem && parentRefuses(config)) return { refused: problem };
+  const warnings = problem ? [problem] : [];
+  if (['Completed', 'Resolved'].includes(cat(parent))) warnings.push(`#${parent.id} is already finished ("${parent.state}"); new work goes under an open parent`);
+  if (cat(parent) === 'Proposed' && !['Proposed', 'Removed'].includes(cat(wi))) {
+    warnings.push(`#${parent.id} is still "${parent.state}" while #${wi.id} is "${wi.state}": move #${parent.id} to its started state too`);
+  }
+  const from = wi.parentId || null;
+  const ev = [`#${wi.id} (${wi.type}, "${wi.state}")`, `new parent #${parent.id} (${parent.type}, "${parent.state}")`, from ? `old parent #${from}` : 'no parent before'];
+  const action = makeAction({ type: 'add_link', workItemId: wi.id, payload: { kind: 'parent', targetId: parent.id, fromParentId: from }, evidence: ev, confidence: 1,
+    reason: from ? `move under #${parent.id} (was #${from})` : `put under #${parent.id}`, idempotencyKey: `add_link:${wi.id}:parent:${parent.id}` });
+  return { plan: planOf([action], 'backlog-parent', { policies, snap, now }), warnings };
+}
+
+const STATUS_WORDS ={ applied: 'done', 'dry-run': 'would do', 'not-approved': 'waiting for approval', skipped: 'skipped', failed: 'FAILED' };
 
 /** Plain-language markdown for a `sage item` report. */
 function renderItem(r) {
@@ -330,5 +354,5 @@ function renderItem(r) {
 module.exports = {
   renderItem,
   listProjectItems, findCandidates, typeFor, renderTags, toHtml, commentHtml,
-  buildAddPlan, buildDonePlan, buildDropPlan, buildMergePlan, MAX_PROJECT_ITEMS, capWarning, fitHtml,
+  buildAddPlan, buildDonePlan, buildDropPlan, buildMergePlan, buildParentPlan, MAX_PROJECT_ITEMS, capWarning, fitHtml,
 };
