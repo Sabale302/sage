@@ -1,0 +1,28 @@
+# Test configuration (synthetic placeholder organization — never used for live calls in tests)
+azureDevOps:
+  organization: https://dev.azure.com/example-org
+  project: Example
+  team: Example Team
+  repository: example-app
+  wiki:
+    name: Example.wiki
+    maxPages: 60
+
+auth:
+  method: mock          # tests and demo never touch the network
+  patEnvVar: SAGE_TEST_PAT
+
+git:
+  repoPath: .
+  defaultBranch: main
+  lookbackDays: 14
+
+sprint:
+  current: auto
+  historyCount: 3
+
+workItems:
+  evidenceRequiredTypes: [Product Backlog Item, Bug]
+  blockedTags: [Blocked]
+
+policiesFile: null

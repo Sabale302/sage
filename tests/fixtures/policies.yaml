@@ -1,0 +1,36 @@
+# Test policies — mirrors the built-in defaults so tests do not depend on config/policies.yaml.
+mode: propose
+approval:
+  default: required
+  actions:
+    add_comment: required
+    update_state: required
+    update_fields: required
+    create_work_item: required
+    add_link: required
+    update_wiki: required
+  autoApproveMinConfidence: 0.95
+limits:
+  maxActionsPerRun: 25
+  maxCommentLength: 4000
+  maxCreatesPerRun: 5
+thresholds:
+  staleDays: 5
+  prStaleDays: 3
+  wipPerPerson: 3
+  overloadFactor: 1.5
+  duplicateTitleSimilarity: 0.8
+  minTitleLength: 10
+  maxTitleLength: 128
+  minDescriptionLength: 30
+  notStartedAfterSprintFraction: 0.5
+  commentDedupeSimilarity: 0.85
+  commentDedupeDays: 14
+evidence:
+  minConfidenceToPropose: 0.7
+  contextualMaxConfidence: 0.6
+  contextualMinSimilarity: 0.3
+protected:
+  neverModifyFields: [System.Id, System.CreatedBy, System.CreatedDate, System.Rev]
+  neverTransitionTo: [Removed]
+  neverDelete: true

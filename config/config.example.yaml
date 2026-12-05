@@ -1,0 +1,168 @@
+# S.A.G.E. configuration (example)
+#
+# Copy to .sage/config.yaml in your repository (`node scripts/sage.js init`) and replace every <placeholder>.
+# Lookup order: --config <file>, $SAGE_CONFIG, ./.sage/config.yaml, ./sage.config.yaml, <skill-dir>/config/config.yaml
+# Any key you omit falls back to the built-in default shown here.
+# Never put secrets (PATs, tokens) in this file — see auth.patEnvVar.
+
+azureDevOps:
+  organization: https://dev.azure.com/<your-org>   # full organization URL
+  project: <your-project>
+  team: <your-team>                                 # needed for sprints, iterations and capacity
+  repository: <your-repo>                           # needed for pull requests
+  apiVersion: "7.1"
+  wiki:
+    name: null              # e.g. <your-project>.wiki — needed for wiki REST reads/updates
+    type: project           # project | code
+    localPath: null         # optional path to a local git clone of the wiki
+    rootPath: /             # only pages under this path are collected
+    maxPages: 60
+    # Optional, for exact wiki updates after a code change (all off by default):
+    pageMap: null           # repo-relative JSON: { "src/billing/": ["/Billing/Refunds"] } — which pages document which code
+    ignore: []              # regexes of changed files that never need docs, e.g. ["^tests?/", "\\.lock$"]
+    branch: null            # git-wiki only: the branch the team publishes from, e.g. wikiMaster
+    delegateSkill: null     # a project skill that owns wiki sync, e.g. "/wiki" — SAGE hands over to it
+  pipelines:                # Azure Pipelines (CI) — YAML and classic pipelines are both "build definitions"
+    enabled: true           # false = do not collect pipeline runs (same as `collect --no-pipelines`)
+    definitions: []         # pipeline names or ids to include, e.g. ["<your-ci-pipeline>", 12]; [] = all
+    lookbackDays: null      # runs from the last N days; null = git.lookbackDays (`collect --days N` overrides both)
+    maxRuns: 200            # newest runs collected
+    maxTimelines: 10        # failed runs whose failed steps and error messages are read
+    maxDefinitions: 100     # pipeline definitions listed
+
+auth:
+  method: auto              # auto | azure-cli | pat | mcp | mock  (auto = PAT env var if set, else Azure CLI)
+  patEnvVar: AZURE_DEVOPS_EXT_PAT   # name of the environment variable holding a PAT (the PAT itself never goes here)
+
+git:
+  repoPath: .               # path to the code repository
+  defaultBranch: null       # null = auto-detect (origin/HEAD, then main/master/develop)
+  lookbackDays: 14
+  maxCommits: 400
+  workItemPatterns:         # regexes with exactly ONE capture group for the work item ID; [] = built-in defaults
+    commit: []              # e.g. ["AB#(\\d+)"]
+    branch: []              # e.g. ["^feature/(\\d+)-"]
+  ignoreBranches: null      # list of regexes; null = defaults (release/, hotfix/vX., version, dependabot/, renovate/)
+
+sprint:
+  current: auto             # auto = team's current iteration, or an iteration name/path
+  historyCount: 3           # past sprints used for velocity and retro comparisons
+
+workItems:
+  types:
+    requirement: [Product Backlog Item, User Story, Requirement, Issue]
+    task: [Task]
+    bug: [Bug]
+    feature: [Feature]
+    epic: [Epic]
+  hierarchy:                # child type: [allowed parent types]
+    Feature: [Epic]
+    Product Backlog Item: [Feature]
+    User Story: [Feature]
+    Requirement: [Feature]
+    Issue: [Epic]
+    Bug: [Feature, Product Backlog Item, User Story, Requirement]
+    Task: [Product Backlog Item, User Story, Requirement, Bug, Issue]
+  requireParent: [Product Backlog Item, User Story, Requirement]
+  states:
+    # Optional explicit state -> category mapping for customized processes.
+    # Categories: Proposed, InProgress, Resolved, Completed, Removed. Example:
+    # categories:
+    #   Proposed: [New, Ready for Dev]
+    #   InProgress: [Committed, In Review]
+    #   Resolved: [Ready for QA]
+    #   Completed: [Done]
+    #   Removed: [Removed]
+    categories: {}
+  transitions:
+    workStarted: null       # explicit state for "work started"; null = first verified InProgress state
+    workCompleted: null     # explicit state for "dev finished / handed over"; null = Resolved (if preferResolved) else Completed
+    workDone: null          # explicit state for "finished and accepted"; null = first verified Completed state
+    qaSignOff: null         # true  = QA moves tickets to done: SAGE stops at workCompleted, never proposes done
+                            # false = no QA in this project: the dev may move tickets to done (workDone)
+                            # null  = not set: SAGE proposes workCompleted as is
+    preferResolved: true
+    byType: {}              # per type, e.g. Bug: { workCompleted: Resolved } written as a nested block map
+    # Example — a team whose flow is New -> WIP -> Committed -> Done, where QA moves Committed -> Done
+    # (the states must exist in your Azure DevOps process; SAGE never invents state names):
+    # qaSignOff: true          # set to false if the project has no QA, so the dev can move tickets to Done
+    # byType:
+    #   Product Backlog Item:
+    #     workStarted: WIP     # "sage start" moves New -> WIP
+    #     workCompleted: Committed  # merged work moves WIP -> Committed (ready for QA)
+    #     workDone: Done       # used only when qaSignOff is false
+    #   Bug:
+    #     workStarted: WIP
+    #     workCompleted: Committed
+    #     workDone: Done
+  fields:                   # field reference names (change only for custom processes)
+    storyPoints: Microsoft.VSTS.Scheduling.StoryPoints
+    effort: Microsoft.VSTS.Scheduling.Effort
+    size: Microsoft.VSTS.Scheduling.Size
+    remainingWork: Microsoft.VSTS.Scheduling.RemainingWork
+    originalEstimate: Microsoft.VSTS.Scheduling.OriginalEstimate
+    acceptanceCriteria: Microsoft.VSTS.Common.AcceptanceCriteria
+    priority: Microsoft.VSTS.Common.Priority
+    backlogPriority: Microsoft.VSTS.Common.BacklogPriority
+    stackRank: Microsoft.VSTS.Common.StackRank
+    blocked: Microsoft.VSTS.CMMI.Blocked
+    targetDate: Microsoft.VSTS.Scheduling.TargetDate
+    dueDate: Microsoft.VSTS.Scheduling.DueDate
+    activatedDate: Microsoft.VSTS.Common.ActivatedDate
+    resolvedDate: Microsoft.VSTS.Common.ResolvedDate
+    closedDate: Microsoft.VSTS.Common.ClosedDate
+    reproSteps: Microsoft.VSTS.TCM.ReproSteps
+  blockedTags: [Blocked, blocked, BLOCKED]
+  evidenceRequiredTypes: [Product Backlog Item, User Story, Requirement, Bug]
+
+team:
+  members: []               # optional display names to scope workload analysis, e.g. ["<member-display-name>"]
+
+collect:
+  maxWorkItems: 500
+  maxComments: 50           # per work item
+  maxUpdates: 80            # history updates per work item (collect --updates)
+  maxPullRequests: 100
+
+reports:
+  outputDir: .sage/reports
+
+# "sage start": pick up a ticket (or create one) and start working on it.
+startWork:
+  branchTemplate: "{dev}/{type}/{id}-{slug}"   # e.g. alex/feat/1234-add-login-page
+  devName: null             # your branch prefix; null = first word of your Azure DevOps name, lowercased
+  slugMaxLength: 40
+  typeByWorkItemType:       # work-item type -> Conventional Commits type; anything else uses defaultType
+    Bug: fix
+  defaultType: feat
+  createBranch: true        # create/switch the local git branch (never pushes)
+  fetchBase: true           # git fetch the default branch first
+  comment: false            # true = also comment "work started on branch …" (the branch link already shows it)
+  moveToCurrentSprint: true
+
+# Optional team quality rules (off by default).
+quality:
+  definitionOfDone: null          # repo-relative markdown checklist, e.g. docs/definition-of-done.md — checked before "done"
+  acceptanceCriteriaFormat: free  # free | gherkin ("Given …, when …, then …")
+
+# Optional local backlog file linked to Azure DevOps tickets (`sage local-backlog`, `sage start --local-id`).
+localBacklog:
+  path: null                      # e.g. docs/backlog.md
+  # Regexes that read your file. Defaults match:
+  #   ## Add refunds <!-- id: B-12 -->
+  #   - **status:** in-progress
+  itemHeading: '^##\s+(.+?)\s*<!--\s*id:\s*([^\s]+)\s*-->'   # groups: (title/slug, local id)
+  statusLine: '^-\s+\*\*status:\*\*\s*(\S+)'                # group: (status)
+  linkLabel: ado                  # SAGE writes "- **ado:** #<N>" under the item
+  doneStatuses: [done, closed, shipped, dropped]
+  # `sage local-backlog --sync` moves linked tickets forward to match these (file → board only):
+  inProgressStatuses: [in-progress, active, doing]   # ticket Proposed → the "started" state
+  droppedStatuses: [dropped]                         # → Removed (blocked while policies protect Removed)
+
+# Optional folders of work notes (markdown). A note that mentions a ticket (AB#123 or its local id) and has an
+# "Outcome" / "Result" / "Summary" section feeds the closing comment on that ticket.
+notes:
+  dirs: []                        # e.g. [docs/phases, docs/sessions]
+  maxFiles: 500
+
+policiesFile: null          # null = policies.yaml next to this file, else <skill-dir>/config/policies.yaml

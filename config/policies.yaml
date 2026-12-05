@@ -1,0 +1,66 @@
+# S.A.G.E. governance policies
+#
+# Controls whether and how SAGE may write to Azure DevOps. Defaults are the safest practical settings.
+# See modules/governance.md for the approval matrix and rollback guidance.
+
+# read-only | propose | apply
+#   read-only: the executor refuses every write
+#   propose:   actions are planned and presented; approved IDs (--approve) run only with --execute
+#   apply:     same engine gate; signals the team accepts executing approved plans routinely
+# In both propose and apply, an action whose approval is "auto" also runs with --execute when its
+# confidence >= approval.autoApproveMinConfidence. Keep everything "required" unless the team decides otherwise.
+mode: propose
+
+approval:
+  default: required         # required | auto | never — for action types not listed below
+  actions:
+    add_comment: required
+    update_state: required
+    update_fields: required
+    create_work_item: required
+    add_link: required
+    update_wiki: required
+    queue_pipeline_run: required   # re-run an Azure Pipelines pipeline (queue only; SAGE never cancels or edits pipelines)
+  autoApproveMinConfidence: 0.95
+
+limits:
+  maxActionsPerRun: 25
+  maxCommentLength: 4000    # characters
+  maxCreatesPerRun: 5       # new work items per apply run
+
+thresholds:
+  staleDays: 5                          # open sprint item not changed for N days
+  prStaleDays: 3                        # active PR not updated for N days
+  wipPerPerson: 3                       # max InProgress items per person
+  overloadFactor: 1.5                   # assigned load vs. team average considered overload
+  duplicateTitleSimilarity: 0.8         # 0..1
+  minTitleLength: 10
+  maxTitleLength: 128
+  minDescriptionLength: 30
+  notStartedAfterSprintFraction: 0.5    # still Proposed after this fraction of the sprint elapsed
+  commentDedupeSimilarity: 0.85         # 0..1 similarity to an existing comment = duplicate
+  commentDedupeDays: 14                 # only compare against comments newer than this
+  deadlineWindowDays: 14                # target/due date within N days = deadline risk
+  pipelineFailStreak: 3                 # N newest completed runs failed in a row (same pipeline + branch)
+  pipelineStuckHours: 6                 # a run still queued or running after N hours
+  pipelineSlowdownFactor: 1.5           # median of the newest 5 green runs vs. the 5 before
+
+evidence:
+  minConfidenceToPropose: 0.7           # actions below this confidence are not proposed
+  contextualMaxConfidence: 0.6          # cap for title/wording-similarity matches (suggestions only)
+  contextualMinSimilarity: 0.3          # below this, contextual matches are not even suggested
+
+protected:
+  neverModifyFields: [System.Id, System.CreatedBy, System.CreatedDate, System.Rev]
+  neverTransitionTo: [Removed]
+  neverDelete: true
+
+# "sage start": starting work on your own ticket goes through without a prompt;
+# creating a brand-new ticket still needs your OK. mode: read-only still blocks everything.
+startWork:
+  approval:
+    update_state: auto
+    update_fields: auto
+    add_comment: auto
+    create_work_item: required
+  duplicateCheck: true      # refuse to create a ticket that looks like an existing open one (override: --force)

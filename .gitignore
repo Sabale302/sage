@@ -1,0 +1,35 @@
+# Dependencies (SAGE has none, but keep local experiments out)
+node_modules/
+
+# SAGE runtime data: snapshots, plans, reports, audit logs
+.sage/
+
+# User configuration and secrets
+config/config.yaml
+*.local.yaml
+.env
+.env.*
+
+# Coverage / test output
+coverage/
+.nyc_output/
+*.lcov
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/
+
+# Built packages (attach to GitHub Releases instead)
+dist/
+
+# Local handover notes
+HANDOVER.md

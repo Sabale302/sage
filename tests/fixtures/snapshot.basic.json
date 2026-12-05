@@ -1,0 +1,1569 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "source": "mock",
+    "collectedAt": "2026-11-20T12:00:00Z",
+    "organization": "https://dev.azure.com/example-org",
+    "project": "Example",
+    "team": "Example Team",
+    "repository": "example-app",
+    "projectId": "11111111-1111-1111-1111-111111111111",
+    "repositoryId": "22222222-2222-2222-2222-222222222222",
+    "lookbackDays": 14,
+    "warnings": []
+  },
+  "processStates": {
+    "Product Backlog Item": [
+      {
+        "name": "New",
+        "category": "Proposed"
+      },
+      {
+        "name": "Approved",
+        "category": "Proposed"
+      },
+      {
+        "name": "Committed",
+        "category": "InProgress"
+      },
+      {
+        "name": "Done",
+        "category": "Completed"
+      },
+      {
+        "name": "Removed",
+        "category": "Removed"
+      }
+    ],
+    "Bug": [
+      {
+        "name": "New",
+        "category": "Proposed"
+      },
+      {
+        "name": "Approved",
+        "category": "Proposed"
+      },
+      {
+        "name": "Committed",
+        "category": "InProgress"
+      },
+      {
+        "name": "Done",
+        "category": "Completed"
+      },
+      {
+        "name": "Removed",
+        "category": "Removed"
+      }
+    ],
+    "Task": [
+      {
+        "name": "To Do",
+        "category": "Proposed"
+      },
+      {
+        "name": "In Progress",
+        "category": "InProgress"
+      },
+      {
+        "name": "Done",
+        "category": "Completed"
+      },
+      {
+        "name": "Removed",
+        "category": "Removed"
+      }
+    ],
+    "Feature": [
+      {
+        "name": "New",
+        "category": "Proposed"
+      },
+      {
+        "name": "In Progress",
+        "category": "InProgress"
+      },
+      {
+        "name": "Done",
+        "category": "Completed"
+      },
+      {
+        "name": "Removed",
+        "category": "Removed"
+      }
+    ],
+    "Epic": [
+      {
+        "name": "New",
+        "category": "Proposed"
+      },
+      {
+        "name": "In Progress",
+        "category": "InProgress"
+      },
+      {
+        "name": "Done",
+        "category": "Completed"
+      },
+      {
+        "name": "Removed",
+        "category": "Removed"
+      }
+    ]
+  },
+  "sprint": {
+    "id": "00000004-0000-0000-0000-000000000000",
+    "name": "Sprint 14",
+    "path": "Example\\Sprint 14",
+    "startDate": "2026-11-10T00:00:00Z",
+    "finishDate": "2026-11-23T00:00:00Z",
+    "timeFrame": "current"
+  },
+  "iterations": [
+    {
+      "id": "00000002-0000-0000-0000-000000000000",
+      "name": "Sprint 12",
+      "path": "Example\\Sprint 12",
+      "startDate": "2026-10-13T00:00:00Z",
+      "finishDate": "2026-10-26T00:00:00Z",
+      "timeFrame": "past"
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000000",
+      "name": "Sprint 13",
+      "path": "Example\\Sprint 13",
+      "startDate": "2026-10-27T00:00:00Z",
+      "finishDate": "2026-11-09T00:00:00Z",
+      "timeFrame": "past"
+    },
+    {
+      "id": "00000004-0000-0000-0000-000000000000",
+      "name": "Sprint 14",
+      "path": "Example\\Sprint 14",
+      "startDate": "2026-11-10T00:00:00Z",
+      "finishDate": "2026-11-23T00:00:00Z",
+      "timeFrame": "current"
+    },
+    {
+      "id": "00000005-0000-0000-0000-000000000000",
+      "name": "Sprint 15",
+      "path": "Example\\Sprint 15",
+      "startDate": "2026-11-24T00:00:00Z",
+      "finishDate": "2026-12-07T00:00:00Z",
+      "timeFrame": "future"
+    }
+  ],
+  "workItems": [
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Product Owner",
+      "iterationPath": "Example",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": null,
+      "relations": [],
+      "inSprint": false,
+      "id": 10,
+      "type": "Epic",
+      "title": "Customer self-service portal",
+      "state": "In Progress",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/10"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Product Owner",
+      "iterationPath": "Example",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 10,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 10
+        }
+      ],
+      "inSprint": false,
+      "id": 20,
+      "type": "Feature",
+      "title": "Account management",
+      "state": "In Progress",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/20"
+    },
+    {
+      "rev": 7,
+      "reason": null,
+      "assignedTo": "Dev A",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 5,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": 100,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-15T10:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": "2026-11-11T09:00:00Z",
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 101,
+      "type": "Product Backlog Item",
+      "title": "Add password reset via email link",
+      "state": "Committed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/101",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev B",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 3,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": 200,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T10:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": "2026-11-12T10:00:00Z",
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        },
+        {
+          "kind": "child",
+          "targetId": 110
+        }
+      ],
+      "inSprint": true,
+      "id": 102,
+      "type": "Product Backlog Item",
+      "title": "Profile page avatar upload",
+      "state": "Committed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/102",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev C",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 3,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": 300,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-10T10:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 103,
+      "type": "Product Backlog Item",
+      "title": "Export account activity to CSV",
+      "state": "Approved",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/103",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev A",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 2,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-18T15:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": "2026-11-18T15:00:00Z",
+      "activatedDate": "2026-11-13T09:00:00Z",
+      "resolvedDate": null,
+      "closedDate": "2026-11-18T15:00:00Z",
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 104,
+      "type": "Product Backlog Item",
+      "title": "Session timeout configuration",
+      "state": "Done",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/104",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev D",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 8,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-11T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": "2026-11-11T09:00:00Z",
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 105,
+      "type": "Product Backlog Item",
+      "title": "Notification preferences screen",
+      "state": "Committed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/105",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev B",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [
+        "Blocked"
+      ],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": 2,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-19T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 106,
+      "type": "Bug",
+      "title": "Login fails when email contains plus sign",
+      "state": "Committed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/106",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": null,
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Needed.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-14T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-14T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 107,
+      "type": "Product Backlog Item",
+      "title": "Audit log retention policy",
+      "state": "New",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/107",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": null,
+      "iterationPath": "Example",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": null,
+      "relations": [],
+      "inSprint": false,
+      "id": 108,
+      "type": "Product Backlog Item",
+      "title": "Fix stuff",
+      "state": "New",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/108"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": null,
+      "iterationPath": "Example",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 3,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": false,
+      "id": 109,
+      "type": "Product Backlog Item",
+      "title": "Password reset via email link",
+      "state": "New",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/109"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev B",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": 4,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-19T11:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 102,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 102
+        }
+      ],
+      "inSprint": true,
+      "id": 110,
+      "type": "Task",
+      "title": "Write migration for avatar storage",
+      "state": "In Progress",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/110",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev C",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": 3,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 111,
+      "type": "Task",
+      "title": "Configure CSV export endpoint",
+      "state": "To Do",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/111",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev C",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 3,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-13T10:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": "2026-11-13T10:00:00Z",
+      "activatedDate": "2026-11-10T10:00:00Z",
+      "resolvedDate": null,
+      "closedDate": "2026-11-13T10:00:00Z",
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        },
+        {
+          "kind": "pullRequest",
+          "prId": 40
+        }
+      ],
+      "inSprint": true,
+      "id": 112,
+      "type": "Product Backlog Item",
+      "title": "Dark mode theme support",
+      "state": "Done",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/112",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev A",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 5,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-19T08:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        },
+        {
+          "kind": "predecessor",
+          "targetId": 107
+        }
+      ],
+      "inSprint": true,
+      "id": 113,
+      "type": "Product Backlog Item",
+      "title": "Two-factor authentication enrollment",
+      "state": "Committed",
+      "history": {
+        "iterationChanges": [
+          {
+            "date": "2026-11-10T08:00:00Z",
+            "from": "Example\\Sprint 13",
+            "to": "Example\\Sprint 14"
+          }
+        ],
+        "stateChanges": []
+      },
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/113"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev D",
+      "iterationPath": "Example\\Sprint 15",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "<ul><li>Given a registered user, when they request a reset, then an email with a single-use link is sent.</li></ul>",
+      "storyPoints": 3,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": false,
+      "id": 114,
+      "type": "Product Backlog Item",
+      "title": "Search results pagination",
+      "state": "Committed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/114"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": null,
+      "iterationPath": "Example",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-12T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": false,
+      "id": 115,
+      "type": "Product Backlog Item",
+      "title": "Legacy reports module",
+      "state": "Removed",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/115"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev D",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": 1,
+      "remainingWork": null,
+      "originalEstimate": null,
+      "priority": 2,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-02T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-16T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 20,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 20
+        }
+      ],
+      "inSprint": true,
+      "id": 116,
+      "type": "Bug",
+      "title": "Crash on empty cart",
+      "state": "Committed",
+      "history": {
+        "iterationChanges": [
+          {
+            "date": "2026-11-16T09:00:00Z",
+            "from": "Example",
+            "to": "Example\\Sprint 14"
+          }
+        ],
+        "stateChanges": []
+      },
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/116"
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev D",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": 8,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-17T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 116,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 116
+        }
+      ],
+      "inSprint": true,
+      "id": 117,
+      "type": "Task",
+      "title": "Load test checkout flow",
+      "state": "In Progress",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/117",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    },
+    {
+      "rev": 3,
+      "reason": null,
+      "assignedTo": "Dev D",
+      "iterationPath": "Example\\Sprint 14",
+      "areaPath": "Example",
+      "tags": [],
+      "description": "<p>Synthetic item. This item describes the user problem and the expected outcome in enough detail.</p>",
+      "acceptanceCriteria": "",
+      "storyPoints": null,
+      "remainingWork": 6,
+      "originalEstimate": null,
+      "priority": null,
+      "backlogPriority": null,
+      "blocked": null,
+      "targetDate": null,
+      "createdDate": "2026-11-03T09:00:00Z",
+      "createdBy": "Product Owner",
+      "changedDate": "2026-11-18T09:00:00Z",
+      "changedBy": "Dev A",
+      "stateChangeDate": null,
+      "activatedDate": null,
+      "resolvedDate": null,
+      "closedDate": null,
+      "commentCount": 0,
+      "parentId": 116,
+      "relations": [
+        {
+          "kind": "parent",
+          "targetId": 116
+        }
+      ],
+      "inSprint": true,
+      "id": 118,
+      "type": "Task",
+      "title": "Tune checkout cache",
+      "state": "In Progress",
+      "url": "https://dev.azure.com/example-org/Example/_workitems/edit/118",
+      "history": {
+        "iterationChanges": [],
+        "stateChanges": []
+      }
+    }
+  ],
+  "comments": {
+    "101": [
+      {
+        "id": 1,
+        "text": "<p>Started implementation of the reset flow.</p>",
+        "createdBy": "Dev A",
+        "createdDate": "2026-11-12T10:00:00Z"
+      }
+    ],
+    "105": [
+      {
+        "id": 2,
+        "text": "<p>Waiting on design review.</p>",
+        "createdBy": "Dev D",
+        "createdDate": "2026-11-11T10:00:00Z"
+      }
+    ]
+  },
+  "git": {
+    "available": true,
+    "repoPath": "/repo/example-app",
+    "currentBranch": "feature/113-2fa",
+    "defaultBranch": "main",
+    "since": "2026-11-06T12:00:00.000Z",
+    "status": {
+      "staged": [],
+      "modified": [
+        "src/auth/twofactor.js"
+      ],
+      "untracked": [],
+      "deleted": [],
+      "conflicted": []
+    },
+    "branches": [
+      {
+        "name": "main",
+        "ref": "refs/heads/main",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-19T09:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "feature/101-password-reset",
+        "ref": "refs/heads/feature/101-password-reset",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-17T10:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "feature/102-avatar-upload",
+        "ref": "refs/heads/feature/102-avatar-upload",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-19T14:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "feature/csv-export",
+        "ref": "refs/heads/feature/csv-export",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-18T10:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "feature/113-2fa",
+        "ref": "refs/heads/feature/113-2fa",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-20T09:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "feature/search-paging",
+        "ref": "refs/heads/feature/search-paging",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-18T12:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "tune-cache",
+        "ref": "refs/heads/tune-cache",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-19T16:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "name": "release/1.4",
+        "ref": "refs/heads/release/1.4",
+        "isRemote": false,
+        "lastCommitDate": "2026-11-01T10:00:00Z",
+        "sha": "ffffffffffffffffffffffffffffffffffffffff"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "a101a10000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-16T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "AB#101 Add reset token service",
+        "body": "",
+        "files": [
+          "src/auth/reset.js"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "a101a20000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-17T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "AB#101 Send reset email via mailer",
+        "body": "",
+        "files": [
+          "src/mail/mailer.js"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "a101a30000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-15T11:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "AB#101 Add env config for SMTP",
+        "body": "",
+        "files": [
+          "src/config.js"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "m420000000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-19T09:00:00Z",
+        "parents": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "isMerge": true,
+        "subject": "Merged PR 42: Password reset via email",
+        "body": "",
+        "files": [],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "b102b10000000000000000000000000000000000",
+        "author": "Dev B",
+        "date": "2026-11-19T14:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "Avatar upload endpoint",
+        "body": "",
+        "files": [
+          "src/routes/profile.js"
+        ],
+        "branches": [
+          "feature/102-avatar-upload"
+        ],
+        "onDefault": false
+      },
+      {
+        "sha": "c103c10000000000000000000000000000000000",
+        "author": "Dev C",
+        "date": "2026-11-18T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "#103 scaffold csv exporter",
+        "body": "",
+        "files": [
+          "src/export/csv.js"
+        ],
+        "branches": [
+          "feature/csv-export"
+        ],
+        "onDefault": false
+      },
+      {
+        "sha": "c112c10000000000000000000000000000000000",
+        "author": "Dev C",
+        "date": "2026-11-17T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "AB#112 adjust dark palette contrast",
+        "body": "",
+        "files": [
+          "src/theme/dark.css"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "a113a10000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-20T09:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "2FA enrollment flow",
+        "body": "",
+        "files": [
+          "src/auth/twofactor.js"
+        ],
+        "branches": [
+          "feature/113-2fa"
+        ],
+        "onDefault": false
+      },
+      {
+        "sha": "d114d10000000000000000000000000000000000",
+        "author": "Dev D",
+        "date": "2026-11-18T12:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "#114 paginate search results",
+        "body": "",
+        "files": [
+          "src/search/paging.js"
+        ],
+        "branches": [
+          "feature/search-paging"
+        ],
+        "onDefault": false
+      },
+      {
+        "sha": "b115b10000000000000000000000000000000000",
+        "author": "Dev B",
+        "date": "2026-11-12T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "refs #115 delete legacy report helpers",
+        "body": "",
+        "files": [
+          "src/reports/legacy.js"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "a999a10000000000000000000000000000000000",
+        "author": "Dev A",
+        "date": "2026-11-13T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "AB#999 hotfix header",
+        "body": "",
+        "files": [
+          "src/web/header.js"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "c000c10000000000000000000000000000000000",
+        "author": "Dev C",
+        "date": "2026-11-14T10:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "update deps and readme",
+        "body": "",
+        "files": [
+          "package.json",
+          "README.md"
+        ],
+        "branches": [],
+        "onDefault": true
+      },
+      {
+        "sha": "d000d10000000000000000000000000000000000",
+        "author": "Dev D",
+        "date": "2026-11-19T16:00:00Z",
+        "parents": [
+          "p000000000000000000000000000000000000000"
+        ],
+        "isMerge": false,
+        "subject": "tune checkout cache expiry",
+        "body": "",
+        "files": [
+          "src/checkout/cache.js"
+        ],
+        "branches": [
+          "tune-cache"
+        ],
+        "onDefault": false
+      }
+    ],
+    "tags": [
+      {
+        "name": "v1.3.0",
+        "date": "2026-11-01T10:00:00Z"
+      }
+    ],
+    "warnings": []
+  },
+  "pullRequests": [
+    {
+      "description": "",
+      "isDraft": false,
+      "targetBranch": "main",
+      "closedDate": "2026-11-12T16:00:00Z",
+      "mergeStatus": "succeeded",
+      "lastMergeCommit": null,
+      "reviewers": [
+        {
+          "name": "Dev A",
+          "vote": 10,
+          "isRequired": false
+        }
+      ],
+      "workItemIds": [
+        112
+      ],
+      "url": "https://dev.azure.com/example-org/Example/_git/example-app/pullrequest/40",
+      "id": 40,
+      "title": "Dark mode palette",
+      "status": "completed",
+      "sourceBranch": "feature/112-dark-mode",
+      "createdBy": "Dev C",
+      "creationDate": "2026-11-10T12:00:00Z"
+    },
+    {
+      "description": "",
+      "isDraft": false,
+      "targetBranch": "main",
+      "closedDate": "2026-11-19T09:00:00Z",
+      "mergeStatus": "succeeded",
+      "lastMergeCommit": null,
+      "reviewers": [
+        {
+          "name": "Dev B",
+          "vote": 10,
+          "isRequired": true
+        }
+      ],
+      "workItemIds": [
+        101
+      ],
+      "url": "https://dev.azure.com/example-org/Example/_git/example-app/pullrequest/42",
+      "id": 42,
+      "title": "Password reset via email",
+      "status": "completed",
+      "sourceBranch": "feature/101-password-reset",
+      "createdBy": "Dev A",
+      "creationDate": "2026-11-17T12:00:00Z"
+    },
+    {
+      "description": "",
+      "isDraft": false,
+      "targetBranch": "main",
+      "closedDate": null,
+      "mergeStatus": "succeeded",
+      "lastMergeCommit": null,
+      "reviewers": [
+        {
+          "name": "Dev C",
+          "vote": 0,
+          "isRequired": true
+        }
+      ],
+      "workItemIds": [],
+      "url": "https://dev.azure.com/example-org/Example/_git/example-app/pullrequest/43",
+      "id": 43,
+      "title": "Avatar upload for profile AB#102",
+      "status": "active",
+      "sourceBranch": "feature/102-avatar-upload",
+      "createdBy": "Dev B",
+      "creationDate": "2026-11-19T15:00:00Z"
+    },
+    {
+      "description": "",
+      "isDraft": false,
+      "targetBranch": "main",
+      "closedDate": null,
+      "mergeStatus": "succeeded",
+      "lastMergeCommit": null,
+      "reviewers": [],
+      "workItemIds": [],
+      "url": "https://dev.azure.com/example-org/Example/_git/example-app/pullrequest/44",
+      "id": 44,
+      "title": "Tune checkout cache",
+      "status": "active",
+      "sourceBranch": "tune-cache",
+      "createdBy": "Dev D",
+      "creationDate": "2026-11-15T16:30:00Z"
+    },
+    {
+      "description": "",
+      "isDraft": false,
+      "targetBranch": "main",
+      "closedDate": "2026-11-09T10:00:00Z",
+      "mergeStatus": "succeeded",
+      "lastMergeCommit": null,
+      "reviewers": [],
+      "workItemIds": [],
+      "url": "https://dev.azure.com/example-org/Example/_git/example-app/pullrequest/45",
+      "id": 45,
+      "title": "Experiment: new layout",
+      "status": "abandoned",
+      "sourceBranch": "spike/layout",
+      "createdBy": "Dev C",
+      "creationDate": "2026-11-08T10:00:00Z"
+    }
+  ],
+  "wiki": {
+    "available": true,
+    "source": "azure-wiki",
+    "name": "Example.wiki",
+    "pages": [
+      {
+        "path": "/Setup",
+        "eTag": "\"setup-1\"",
+        "content": "# Setup\n\nRun `npm install` then `npm run start`. Seed data with `npm run seed`.\n\n## Configuration\n\n- `SMTP_HOST` — mail server host\n- `DATABASE_URL` — connection string\n- `LEGACY_API_KEY` — key for the old reports service\n\nThe server entry point is `src/server.js`; boot logic lives in `src/old/boot.js`.\n\nAuthentication code is under the auth folder; mail sending uses the mailer."
+      },
+      {
+        "path": "/API",
+        "eTag": "\"api-1\"",
+        "content": "# API\n\n| Method | Path |\n|---|---|\n| GET | /api/profile |\n\nSearch and export endpoints are planned."
+      }
+    ]
+  },
+  "repoScan": {
+    "available": true,
+    "root": "/repo/example-app",
+    "fileCount": 14,
+    "files": [
+      "README.md",
+      "package.json",
+      "src/auth/reset.js",
+      "src/auth/twofactor.js",
+      "src/checkout/cache.js",
+      "src/config.js",
+      "src/export/csv.js",
+      "src/mail/mailer.js",
+      "src/routes/profile.js",
+      "src/search/paging.js",
+      "src/server.js",
+      "src/theme/dark.css",
+      "src/web/header.js",
+      "src/reports/legacy.js"
+    ],
+    "docs": [
+      "README.md"
+    ],
+    "envVars": [
+      {
+        "name": "DATABASE_URL",
+        "files": [
+          "src/config.js"
+        ]
+      },
+      {
+        "name": "SMTP_HOST",
+        "files": [
+          "src/config.js"
+        ]
+      },
+      {
+        "name": "SMTP_PASSWORD",
+        "files": [
+          "src/mail/mailer.js"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/api/export",
+        "file": "src/export/csv.js"
+      },
+      {
+        "method": "GET",
+        "path": "/api/profile",
+        "file": "src/routes/profile.js"
+      },
+      {
+        "method": "POST",
+        "path": "/api/profile/avatar",
+        "file": "src/routes/profile.js"
+      }
+    ],
+    "scripts": [
+      "start",
+      "test",
+      "lint"
+    ],
+    "makeTargets": []
+  },
+  "capacity": [
+    {
+      "member": "Dev A",
+      "capacityPerDay": 6,
+      "daysOff": []
+    },
+    {
+      "member": "Dev B",
+      "capacityPerDay": 6,
+      "daysOff": []
+    },
+    {
+      "member": "Dev C",
+      "capacityPerDay": 5,
+      "daysOff": []
+    },
+    {
+      "member": "Dev D",
+      "capacityPerDay": 2,
+      "daysOff": []
+    }
+  ],
+  "history": {
+    "sprints": [
+      {
+        "name": "Sprint 13",
+        "path": "Example\\Sprint 13",
+        "startDate": "2026-10-27T00:00:00Z",
+        "finishDate": "2026-11-09T00:00:00Z",
+        "completedPoints": 18,
+        "totalPoints": 24,
+        "completedCount": 8,
+        "totalCount": 11
+      },
+      {
+        "name": "Sprint 12",
+        "path": "Example\\Sprint 12",
+        "startDate": "2026-10-13T00:00:00Z",
+        "finishDate": "2026-10-26T00:00:00Z",
+        "completedPoints": 21,
+        "totalPoints": 26,
+        "completedCount": 9,
+        "totalCount": 12
+      }
+    ]
+  }
+}

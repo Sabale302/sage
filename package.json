@@ -1,0 +1,20 @@
+{
+  "name": "sage-scrum-engine",
+  "version": "1.4.0",
+  "description": "S.A.G.E. — Scrum Automation & Governance Engine. A Claude Code skill plus a zero-dependency Node engine for Azure DevOps Scrum operations.",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "sage": "scripts/sage.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "test": "node --test tests/",
+    "sage": "node scripts/sage.js",
+    "doctor": "node scripts/sage.js doctor",
+    "package": "node scripts/package.js",
+    "demo": "node scripts/sage.js audit --snapshot tests/fixtures/snapshot.basic.json --config tests/fixtures/config.test.yaml --now 2026-11-20T12:00:00Z"
+  }
+}

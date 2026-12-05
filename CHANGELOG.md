@@ -1,0 +1,187 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- **CI pipelines (Module L):** new `sage pipelines` command and `/sage pipelines`. `collect` now reads Azure Pipelines definitions and runs (YAML and classic), the failed steps of the newest failed runs and the work items linked to runs (`--no-pipelines` or `azureDevOps.pipelines.enabled: false` skips it). Rules: `default-branch-broken`, `pipeline-failing-repeatedly`, `flaky-pipeline`, `pr-build-failing`, `done-with-failing-build`, `stuck-run`, `pipeline-slowdown`, plus per-pipeline pass rate and median duration. New action type `queue_pipeline_run` (approval required), proposed only for a likely-flaky failure on the default branch, and the one-off `sage run-pipeline --definition <id> [--branch] [--commit] [--execute]`; the executor skips it when a run is already queued or running or the commit already passed, and reads the new run back. SAGE never cancels, deletes or edits pipelines. New config `azureDevOps.pipelines`, thresholds `pipelineFailStreak`, `pipelineStuckHours`, `pipelineSlowdownFactor`; PAT scope Build: Read (Read & execute to re-run) (`scripts/lib/adapters/*`, `scripts/lib/collect/snapshot.js`, `scripts/lib/analyze/pipelines.js`, `scripts/lib/execute.js`, `scripts/lib/plan.js`, `scripts/lib/config.js`, `scripts/lib/report*.js`, `scripts/sage.js`, `config/*.yaml`, `modules/pipelines.md`, `workflows/pipelines.md`, `commands/sage-pipelines.md`, `SKILL.md`, `README.md`, `references/*`, `tests/pipelines.test.js`).
+- **PRs with no completed build:** new rule `pr-build-missing` (high). It reports an active PR when one of its pipelines has only canceled PR runs in the window, so no build gave a pass or fail result. Before, `pr-build-failing` skipped canceled runs and then said nothing, and the PR looked the same as one with a green build. The PR build check now works per pipeline. `pulse` counts these PRs in its CI line (`metrics.ci.prsWithoutBuild`). A PR with no run in the window is still not reported (`scripts/lib/analyze/pipelines.js`, `scripts/lib/analyze/pulse.js`, `scripts/lib/report-modules.js`, `references/audit-rules.md`, `references/engine-contract.md`, `modules/pipelines.md`, `workflows/pipelines.md`, `workflows/project-pulse.md`, `README.md`, `tests/pipelines.test.js`).
+- **CI in audit and pulse:** `sage audit` now runs the pipelines rules as one of its families (findings keep `sourceModule: pipelines`; the flaky re-run action stays in the plan, approval required) and prints a `pipelines` metrics row. `sage pulse` adds a CI line (`metrics.ci`: runs, pass rate, failed, queued or running, pipelines failing on the default branch, failing PR builds, flaky pipelines, stuck runs) and repeats critical/high CI findings. Without pipelines data, both report a data gap (`scripts/lib/analyze/audit.js`, `scripts/lib/analyze/pulse.js`, `scripts/lib/report-modules.js`, `references/audit-rules.md`, `references/engine-contract.md`, `modules/pipelines.md`, `workflows/audit.md`, `workflows/project-pulse.md`, `tests/pipelines.test.js`).
+- **Related work at start:** `workflows/start-work.md` step 2a lists the ticket's open `related` links and the local backlog's `related:` items, and asks which to take on in the same branch, PR or Task. New tickets: step 1c extends an existing ticket first; step 4a proposes `related` links after creation.
+- **Merge and link in refinement:** `workflows/backlog-refinement.md` finds duplicates by meaning, proposes merges (link, comment, detail copied to the kept item), close candidates (superseded or already shipped, with evidence) and `related` links, in Azure DevOps and the local backlog. `commands/sage-start.md` and `commands/sage-backlog.md` point to the new steps.
+- **Raise a pull request:** `SKILL.md` intent table now routes "raise a PR" (code review first, push, `az repos pr create --work-items`, wiki URLs in the description). Before, no route covered it, and the PR was made with raw `az` calls.
+
+## [1.4.0] — 2026-12-04
+
+### Fixed
+- **Start work with a dirty tree:** `workflows/start-work.md` now says to stop and ask (stash, carry over, or
+  no branch) when the tree has uncommitted changes and the current branch belongs to a different ticket.
+  Before, the preview only noted it, and the changes went onto the new work branch.
+- **Pull request review on Windows:** `workflows/pr-review.md` now sets `PYTHONIOENCODING=utf-8` before the
+  `az` calls. Without it, `az` dropped non-cp1252 characters (em dashes, arrows) from thread text, which broke
+  the read-back and the dedupe against existing threads.
+
+### Added
+- **Pull request review:** new `workflows/pr-review.md` and `/sage review-pr <id | URL>`. Reviews an Azure
+  DevOps PR read-only (`az repos pr`, `git diff` at the PR head, the repo's must-rules), reports verified
+  findings by severity, and after approval posts one comment thread per finding (inline where possible)
+  through `az devops invoke ... pullRequestThreads`. Never votes, completes or changes the PR.
+- **Local backlog status sync:** `sage local-backlog --sync [--local-id <id>]` moves linked tickets forward
+  to match the file (in-progress → started state, done → completion state honouring `qaSignOff`, dropped →
+  Removed, which the default policies block). File → board only; never moves a ticket back. Goes through the
+  normal plan: dry-run by default, `--approve` + `--execute` to write. New config keys
+  `localBacklog.inProgressStatuses` and `localBacklog.droppedStatuses`; new state event `workRemoved`
+  (`scripts/lib/local-backlog-sync.js`, `scripts/sage.js`, `scripts/lib/states.js`). With `--local-id`, the
+  text output shows only the sync result, not the full list of items without a ticket.
+- **Board column check (manual):** new `board-column-state-mismatch` rule in the catalogue for a team board
+  whose columns map states the process does not have, which makes the board show no cards. Manual check only;
+  the engine does not run it yet (`references/audit-rules.md`).
+- **Start work on a User Story (docs):** `workflows/start-work.md` now says that starting a story also starts
+  its child Tasks, and how to keep the branch on the Task (`--no-branch` on the story, then start the Task).
+
+### Fixed
+- **`hooks install` survives a removed repo copy:** the SessionStart hook now points at the stable
+  `~/.claude/skills/sage/scripts/sage.js` when it exists, not at the copy that ran the install. A hook that
+  pointed at a per-repo copy failed with `MODULE_NOT_FOUND` on every session start after that copy was
+  removed (`scripts/lib/hooks.js`).
+
+### Changed
+- **Sprint Goal lives on a "Sprint N" wiki page:** Azure Boards has no Sprint Goal field, so after the team
+  chooses the goal, sprint planning (new step A.5) records it on `/Sprints/<sprint name>` from a page
+  template (goal, scope, capacity, risks, outcome). Sprint start updates scope and risks; sprint review reads
+  the goal and fills the outcome. All writes need approval (`workflows/sprint-management.md`,
+  `commands/sage-plan-sprint.md`).
+- **Backlog refinement proposes a priority from evidence:** the `missing-priority` finding now carries
+  "Proposed priority <n> (to confirm): <evidence>" and `data.proposedPriority` when the parent has a
+  priority, the item blocks prioritized items (highest wins), or its prioritized backlog-order neighbours
+  agree. With no evidence it says to ask the Product Owner and proposes nothing. Proposal confidence is 0.7
+  (linked items) or 0.5 (backlog order); the rule name is unchanged. The workflow adds priority to drafting
+  and to the `update_fields` example (`scripts/lib/analyze/backlog.js`, `workflows/backlog-refinement.md`,
+  `references/audit-rules.md`).
+- **No ticket without a description:** `sage start --new` stops, and the executor skips any
+  `create_work_item` (from any plan), when the description (or a Bug's repro steps) is shorter than
+  `thresholds.minDescriptionLength` (30). The start-work and code-to-board workflows tell Claude to ask the
+  user when the work is unclear and never to invent a description (`scripts/lib/start-work.js`,
+  `scripts/lib/execute.js`, `workflows/start-work.md`, `workflows/code-to-board.md`).
+- **`startWork.comment` is now `false` by default:** `sage start` no longer posts "Work started on branch …",
+  because the ticket's branch link already shows it. Set `startWork.comment: true` to turn it back on;
+  `--no-comment` still wins (`scripts/lib/config.js`, `scripts/lib/start-work.js`).
+- Ticket comments say **what was implemented in the code**, not git bookkeeping. `composeComment` drafts
+  "What was implemented" / "Still in progress" from commit subjects and bodies (PR title and description
+  when no commit is in the evidence), drops conventional-commit prefixes, `AB#` IDs and trailers, and no
+  longer lists PR numbers, merge dates, SHAs or authors (the ticket's Development links show them).
+  Evidence entries now carry commit `body` and PR `description`. The commenting and sync workflows tell
+  Claude to rewrite the draft from the diff (`scripts/lib/comments.js`, `scripts/lib/analyze/evidence.js`,
+  `workflows/ticket-commenting.md`, `workflows/ticket-sync.md`).
+- Start-work workflow: a spike is a **Task** under the User Story it serves, titled `Spike: <question>`.
+  Its outcome is a findings report (comment on the Task, or a linked ADR / wiki page) and, only if the
+  findings show work to do, a follow-up Task under the same story after approval
+  (`workflows/start-work.md`, step 1).
+- `sage start` on a requirement (User Story / PBI) also starts its open child Tasks that are unassigned or
+  yours, and warns with the create command when it has none. Turn off with `startWork.startChildTasks: false`
+  (`scripts/lib/start-work.js`, report field `children`, new "Child Tasks" section).
+
+### Fixed
+- `update_wiki` can now **create** a page: a 404 on the first read means a new page, written without
+  `If-Match`. A payload `eTag` for a page that no longer exists skips the action. Before, any new path
+  failed with HTTP 404 (`scripts/lib/execute.js`).
+
+## [1.3.0] — 2026-11-25
+
+All new features are optional and off until configured.
+
+### Added
+- **Exact wiki pages:** config `azureDevOps.wiki.pageMap` (repo-relative JSON `{"<path prefix>": ["/Page"]}`,
+  longest prefix wins, `_` keys are comments) and `wiki.ignore` (regexes). `sage wiki-pages [--base <ref>]`
+  lists the pages that document the files changed on this branch (committed, uncommitted and untracked) plus
+  unmapped files (`scripts/lib/wiki-pages.js`, read-only git).
+- Wiki sync workflow: step 0 hands over to `wiki.delegateSkill` (a project's own wiki skill) when set;
+  page-map path updates only what became untrue (endpoints, states, entities, routes, rules, tests, gotchas);
+  git-wiki path works on `wiki.branch` with `pull --rebase`, adds new pages to `.order`, commits
+  `docs(<area>): <what> (<ticket>, <branch>)` and pushes only after approval, never forced.
+- **Definition of Done:** config `quality.definitionOfDone` (markdown checklist). `sync` closing findings
+  carry `data.definitionOfDone`; doctor checks the file exists.
+- **Given / When / Then:** config `quality.acceptanceCriteriaFormat: free | gherkin`. `backlog` reports
+  `acceptance-criteria-format` with a draft; `start --new` warns (`scripts/lib/quality.js`).
+- **Local backlog:** config `localBacklog` (path, heading/status regexes, link label, done statuses).
+  Snapshot `localBacklog`; `sage local-backlog` compares it with tickets (unlinked, missing, open/done
+  mismatches); `sage start --local-id <id>` writes `- **ado:** #<N>` under the item (`scripts/lib/local-backlog.js`).
+- **Work notes:** config `notes.dirs`, `notes.maxFiles`. Snapshot `notes` (ticket ids, local ids, outcome
+  section); `sync` closing findings carry the newest notes as evidence (`scripts/lib/collect/notes.js`).
+- **Reminders:** `sage remind [--hook]` (branch ticket, my open tickets, merged-but-not-done, open PR;
+  `--hook` prints one line, is time-limited and always exits 0) and `/sage-remind`.
+  `sage hooks install|uninstall [--user]` adds/removes a Claude Code `SessionStart` hook; refuses to touch a
+  settings file that isn't valid JSON (`scripts/lib/remind.js`, `scripts/lib/hooks.js`).
+- Mock adapter: `listPullRequests`, `getPullRequestWorkItemIds`.
+- `tests/features-1.3.test.js` (19 tests).
+
+### Changed
+- **One folder download:** `npm run package` now builds a single `sage/` folder (zip top level `sage/`) that
+  is copied into `.claude/skills`. Shortcuts are `/sage <name> [args]` (e.g. `/sage start 1234`); `SKILL.md`
+  routes the first word to `commands/sage-<name>.md`, which now ship inside the skill.
+- Docs refer to `/sage <name>` instead of `/sage-<name>`.
+
+### Fixed
+- Local backlog: items inside code blocks (e.g. a template) are no longer read as real items.
+
+## [1.2.0] — 2026-11-25
+
+### Added
+- Config `workItems.transitions.qaSignOff` — who moves a ticket to done after the dev's work is merged.
+  `true`: QA does; SAGE stops at the hand-off state (`workCompleted`) and never proposes a done state, and a
+  ticket already in the hand-off state is not reported as out of date. `false`: the project has no QA, so
+  SAGE proposes the done state for the dev (also for tickets already handed off). `null` (default): unchanged.
+- Config `workItems.transitions.workDone` — the "finished and accepted" state; default the first verified
+  Completed state. `states.completionTarget()` combines it with `qaSignOff`.
+- `config.example.yaml`: commented example for a custom flow (New → WIP → Committed → Done, QA signs off).
+- Config check: `qaSignOff` must be true, false or null.
+- **Drop-in download:** `npm run package` (`scripts/package.js`, no dependencies) builds
+  `dist/sage-<version>.zip` and the same as a folder, laid out like a `.claude` folder (`skills/sage/`,
+  `commands/`, `INSTALL.md`). Users copy `skills` and `commands` into their `.claude` folder — no installer.
+  `tests/package.test.js` checks the layout, the zip and that no user data or tests are included.
+
+### Changed
+- `sage init` prints the full path to `sage.js` for the next step (works from an installed skill).
+
+## [1.1.0] — 2026-11-23
+
+### Added
+- **Start work** (`sage start`, `/sage-start`, `workflows/start-work.md`): list my open tickets in the current
+  sprint, or start one by ID, or create one from a plain-language draft (duplicate check, needs approval) and
+  start it. Starting assigns the ticket to me, moves it into the current sprint, moves it to the verified
+  "started" state (never a guessed name), comments "Work started on branch …" and creates/switches the local
+  branch `<dev>/<type>/<id>-<slug>` (never pushes). Refuses finished/removed tickets and other people's
+  tickets unless `--take`. Prints a Conventional Commits message with `Refs: AB#<id>`.
+- `scripts/lib/conventional.js` (Conventional Commits 1.0.0 types, slugs, branch names, commit validation),
+  `scripts/lib/git-branch.js` (the only git write), `scripts/lib/start-work.js`.
+- Config `startWork` (branch template, dev name, type mapping, branch/fetch/comment/sprint switches) and
+  policies `startWork` (per-action approval — board changes on your own ticket `auto`, creating `required` —
+  and `duplicateCheck`).
+- Adapter `getMe()` and `listMyItemIds()`; mock equivalents (`--as "<name>"`).
+- `tests/start-work.test.js` (14 tests).
+
+### Fixed
+- Executor read-back for `System.AssignedTo` compares display names, so "Name <account>" writes verify.
+
+### Added
+- Claude Code skill `sage` (`SKILL.md`) with intent routing, safety rules, tool discovery and the
+  OBSERVE → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → REPORT operating model.
+- Zero-dependency Node engine (`scripts/sage.js`) with commands `doctor`, `init`, `collect`, `audit`, `sync`,
+  `health`, `pulse`, `backlog`, `code-to-board`, `wiki`, `retro`, `release-notes`, `daily`, `plan-sprint`,
+  `apply`, `comment`.
+- Snapshot contract (`references/engine-contract.md`) shared by live collection, MCP-built snapshots and
+  fixtures.
+- Azure DevOps REST 7.1 adapter with Azure CLI (Entra token) and PAT transports; mock adapter.
+- Read-only git collector and repository scanner (env vars, routes, scripts, docs).
+- State-category resolution (config → discovered process → default names for classification only) and
+  verified-state transitions.
+- Approval-gated executor: dry run by default, approved IDs only, rev drift checks, comment dedupe,
+  protected fields/states, limits, read-back verification, JSONL audit log.
+- Governance policies (`config/policies.yaml`) and fully commented `config/config.example.yaml`.
+- Workflows: audit, ticket sync, wiki sync, sprint management, ticket commenting, backlog refinement, daily
+  scrum, retrospective, release notes, project pulse, code-to-board.
+- Module reference cards, references (architecture, integrations, security, work item rules, Scrum rules,
+  tool discovery).
+- Twelve slash commands and a cross-platform installer (`scripts/install.js`, copy or junction/symlink).
