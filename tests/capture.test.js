@@ -288,6 +288,22 @@ test('migrate: writeLinks bottom-up, then a re-run sees every item as linked', (
   assert.equal(MIG.planMigration(MIG_FILE, s.snapshot.workItems, { ...s.opts, onlyId: 'b-6' }).items, 1);
 });
 
+test('migrate: the title line wins over the slug title', () => {
+  const s = setup();
+  const text = [
+    '## wmc-only-billing  <!-- id: b-90 -->', '- **title:** Bill only the work that was measured and approved', '- **tag:** feature',
+    '- **status:** open', '', 'A body that is long enough for the description minimum.', '',
+    '## e2e-own-database  <!-- id: b-91 -->', '- **tag:** feature', '- **status:** open', '',
+    'Another body that is long enough for the description minimum.', '',
+  ].join('\n');
+  const items = LB.parse(text, s.config.localBacklog);
+  assert.equal(items[0].title, 'Bill only the work that was measured and approved');
+  assert.equal(items[1].title, null);
+  const creates = MIG.planMigration(text, s.snapshot.workItems, s.opts).plan.actions.filter((a) => a.type === 'create_work_item');
+  assert.deepEqual(creates.map((a) => a.payload.fields['System.Title']), ['Bill only the work that was measured and approved', 'E2e own database']);
+  assert.doesNotMatch(creates[0].payload.fields['System.Description'], /title:/, 'the title line stays out of the description');
+});
+
 test('migrate: titleFromSlug and itemBody', () => {
   assert.equal(MIG.titleFromSlug('solution-spec_open--questions'), 'Solution spec open questions');
   assert.equal(MIG.titleFromSlug(''), '');

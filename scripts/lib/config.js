@@ -103,6 +103,8 @@ const DEFAULT_CONFIG = {
     doneCommand: null,
     // `local-backlog --migrate`: the item's tag line (group: tag list; the first word is used).
     tagLine: '^-\\s+\\*\\*tags?:\\*\\*\\s*(.+)',
+    // `local-backlog --migrate`: an optional human title line (group: title). Without it the title comes from the slug.
+    titleLine: '^-\\s+\\*\\*title:\\*\\*\\s*(.+)',
     // Ticket tags that identify an item's ticket, e.g. ['{id}', 'bnk:{slug}']. The first one is required; the
     // others only narrow a match when 2+ tickets carry the first. The default matches migrateTags, so a re-run
     // finds the tickets an earlier run created. [] = migrate creates a ticket for every unlinked item.
@@ -300,11 +302,12 @@ function validate(config, policies) {
   for (const key of ['ticketTags', 'migrateTags']) {
     if (lb[key] !== undefined && lb[key] !== null && !Array.isArray(lb[key])) errors.push(`localBacklog.${key} must be a list of tag templates`);
   }
-  if (lb.tagLine) {
+  for (const key of ['tagLine', 'titleLine']) {
+    if (!lb[key]) continue;
     try {
-      if (new RegExp(`${lb.tagLine}|`).exec('').length - 1 < 1) errors.push('localBacklog.tagLine needs 1 capture group(s)');
+      if (new RegExp(`${lb[key]}|`).exec('').length - 1 < 1) errors.push(`localBacklog.${key} needs 1 capture group(s)`);
     } catch (e) {
-      errors.push(`invalid regex localBacklog.tagLine: ${e.message}`);
+      errors.push(`invalid regex localBacklog.${key}: ${e.message}`);
     }
   }
   const cap = config.capture || {};

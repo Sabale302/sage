@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.2] — 2026-12-05
+
+### Added
+- **Human titles for migrated tickets:** `sage local-backlog --migrate` reads an optional `- **title:** <text>` line per item (`localBacklog.titleLine`) and uses it as the new ticket's title. Without the line, the title still comes from the slug. Before, every new ticket got a slug title ("Wmc only billing") that a PO or tester could not read (`scripts/lib/local-backlog.js`, `scripts/lib/local-backlog-migrate.js`, `scripts/lib/config.js`, `config/config.example.yaml`, `workflows/backlog-capture.md`, `tests/capture.test.js`).
+
 ## [1.5.1] — 2026-12-05
 
 ### Added

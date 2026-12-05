@@ -168,6 +168,7 @@ localBacklog:
   doneCommand: null               # e.g. "/backlog done {id}": /sage finish offers it instead of editing the file
   # One-time move of the file to the board (`sage local-backlog --migrate`, see workflows/backlog-capture.md):
   tagLine: '^-\s+\*\*tags?:\*\*\s*(.+)'   # group: (tag list); the first word is the item's tag
+  titleLine: '^-\s+\*\*title:\*\*\s*(.+)' # group: (title of a new ticket); without the line, the slug is used
   ticketTags: ['{id}']            # tags that find an item's ticket, e.g. ['{id}', 'bnk:{slug}']; the first one is
                                   # required, the others narrow a match. Keep '{id}' (also in migrateTags), so a
                                   # re-run finds the tickets it created. [] = create a ticket for every unlinked item

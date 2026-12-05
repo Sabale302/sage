@@ -6,6 +6,7 @@
  *   statusLine   regex with 1 group:  (status)                   default: "- **status:** <status>"
  *   linkLabel    label of the ticket link line                   default: "- **ado:** #<ticket id>"
  *   tagLine      regex with 1 group:  (tag list; first word used)  default: "- **tag:** <tag>"
+ *   titleLine    regex with 1 group:  (human title)               default: "- **title:** <title>"
  */
 
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,6 +18,7 @@ function regexes(cfg) {
     status: new RegExp(cfg.statusLine, 'i'),
     link: new RegExp(`^-\\s+\\*\\*${label}:\\*\\*\\s*(?:AB)?#?(\\d+)`, 'i'),
     tag: cfg.tagLine ? new RegExp(cfg.tagLine, 'i') : null,
+    title: cfg.titleLine ? new RegExp(cfg.titleLine, 'i') : null,
   };
 }
 
@@ -38,7 +40,7 @@ function fencedLines(lines) {
 }
 
 /**
- * @returns {{id, slug, status, tag, adoId, line, endLine}[]} line = 1-based heading line; endLine = 1-based last line
+ * @returns {{id, slug, status, tag, title, adoId, line, endLine}[]} line = 1-based heading line; endLine = 1-based last line
  * of the item. Code blocks are ignored.
  */
 function parse(text, cfg) {
@@ -52,7 +54,7 @@ function parse(text, cfg) {
     const h = re.heading.exec(line);
     if (h) {
       if (cur) cur.endLine = i;
-      cur = { id: h[2], slug: h[1].trim(), status: null, tag: null, adoId: null, line: i + 1, endLine: lines.length };
+      cur = { id: h[2], slug: h[1].trim(), status: null, tag: null, title: null, adoId: null, line: i + 1, endLine: lines.length };
       items.push(cur);
       return;
     }
@@ -68,6 +70,8 @@ function parse(text, cfg) {
     if (l) cur.adoId = parseInt(l[1], 10);
     const t = cur.tag === null && re.tag && re.tag.exec(line);
     if (t) cur.tag = String(t[1]).replace(/[`*]/g, '').trim().split(/[\s,;]+/)[0].toLowerCase() || null;
+    const ti = cur.title === null && re.title && re.title.exec(line);
+    if (ti) cur.title = String(ti[1]).trim() || null;
   });
   return items;
 }

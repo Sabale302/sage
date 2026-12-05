@@ -76,6 +76,9 @@ For a team that kept its backlog in a markdown file (`localBacklog.path`):
 1. Set `localBacklog.ticketTags` (the tags that identify an item's ticket; default `'{id}'`, e.g. `'{id}'`
    then `'bnk:{slug}'`), `localBacklog.migrateTags` (tags for new tickets) and `capture.typeByTag`. Keep the
    first ticket tag in `migrateTags` too, so a re-run finds the tickets that an earlier run created.
+   A new ticket gets its title from the item's `- **title:** <text>` line (`localBacklog.titleLine`), else
+   from the slug ("wmc-only-billing" → "Wmc only billing"). Before the run, add a plain-language title line
+   to each item that gets a new ticket: a title that a PO, a tester and a developer all understand.
 2. Preview: `sage local-backlog --migrate`. The report lists, for each item:
    - **already linked** (`- **ado:** #N` in the file): skipped, so re-runs are safe;
    - **link to an existing ticket**: the ticket that carries the tags (a Story with child Tasks that carry

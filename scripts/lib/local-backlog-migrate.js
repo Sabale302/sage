@@ -158,7 +158,7 @@ function planMigration(text, workItems, { config, policies, snap, now = new Date
       continue;
     }
     const fields = {
-      'System.Title': titleFromSlug(item.slug) || item.id,
+      'System.Title': item.title || titleFromSlug(item.slug) || item.id,
       'System.Description': `${toHtml(body)}<p><em>Imported from ${lb.path || 'the local backlog'} item ${item.id} (${item.slug}).</em></p>`,
     };
     const tags = renderTags(lb.migrateTags || ['{id}'], { id: item.id, slug: item.slug, tag: item.tag });
