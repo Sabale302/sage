@@ -156,6 +156,8 @@ Slash commands, with one example each:
 | `/sage release-notes` | Release notes from code changes and their tickets | `/sage release-notes --from v1.1.0 --to HEAD customer` |
 | `/sage wiki` | Finds wiki pages that no longer match the code and suggests small updates | `/sage wiki 30` (last 30 days) |
 | `/sage review-pr` | Reviews an Azure DevOps pull request; after your approval, posts the findings on it as comments | `/sage review-pr 887` |
+| `/sage ship` | Code review first, then commit, push and raise the pull request with the ticket linked; checks the PR build | `/sage ship` |
+| `/sage finish` | After the PR merged: removes the worktree and branches, pulls the default branch, moves the ticket, updates the wiki | `/sage finish 887` |
 | `/sage pipelines` | CI status: failing and flaky pipelines, failing PR builds; re-runs a pipeline after your approval | `/sage pipelines CI` |
 | `/sage remind` | Short list of what's open for you; `on` / `off` adds or removes the start-of-session reminder | `/sage remind on` |
 

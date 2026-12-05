@@ -1,12 +1,12 @@
 ---
 name: sage
-description: S.A.G.E. (Scrum Automation & Governance Engine) — intelligent Scrum operations for Azure DevOps (Azure Boards work items, sprints, backlog, Repos, pull requests, Wiki, Azure Pipelines / CI) plus local git. Use when the user asks to audit a sprint, sync tickets with development work, find stale or blocked work items, refine the backlog, update the wiki from code changes, find untracked changes, run a daily standup / Daily Scrum digest, prepare a sprint retrospective, plan a sprint, generate release notes, get a project pulse, check CI pipelines (is the build green, why a build failed, flaky or failing pipelines, failing PR builds, re-run a pipeline), or start working on a ticket (pick one of theirs or create one, then assign it, move it to started and create the git branch). Trigger words: Scrum, sprint, Azure Boards, Azure DevOps, ADO, work item, ticket, backlog, wiki, standup, retrospective, release notes, project pulse, CI, build, pipeline, Azure Pipelines, flaky build, start working on, pick up task, create a ticket and start.
-argument-hint: "[start | sync | daily | audit | health | plan-sprint | backlog | code-to-board | retro | pulse | release-notes | wiki | pipelines | remind] [args] — or a plain request"
+description: S.A.G.E. (Scrum Automation & Governance Engine) — intelligent Scrum operations for Azure DevOps (Azure Boards work items, sprints, backlog, Repos, pull requests, Wiki, Azure Pipelines / CI) plus local git. Use when the user asks to audit a sprint, sync tickets with development work, find stale or blocked work items, refine the backlog, update the wiki from code changes, find untracked changes, run a daily standup / Daily Scrum digest, prepare a sprint retrospective, plan a sprint, generate release notes, get a project pulse, check CI pipelines (is the build green, why a build failed, flaky or failing pipelines, failing PR builds, re-run a pipeline), start working on a ticket (pick one of theirs or create one, then assign it, move it to started and create the git branch), ship work (code review, commit, push, raise the pull request with the ticket linked), or finish work after a merge (remove the worktree and branches, pull the default branch, move the ticket, update the wiki). Trigger words: Scrum, sprint, Azure Boards, Azure DevOps, ADO, work item, ticket, backlog, wiki, standup, retrospective, release notes, project pulse, CI, build, pipeline, Azure Pipelines, flaky build, start working on, pick up task, create a ticket and start, raise PR, ship it, PR merged, clean up branch, remove worktree.
+argument-hint: "[start | ship | finish | sync | daily | audit | health | plan-sprint | backlog | code-to-board | retro | pulse | release-notes | wiki | pipelines | remind | review-pr] [args] — or a plain request"
 ---
 
 ## Shortcuts (`/sage <name> [args]`)
 
-If the request starts with one of these names — `start`, `sync`, `daily`, `audit`, `health`, `plan-sprint`,
+If the request starts with one of these names — `start`, `ship`, `finish`, `sync`, `daily`, `audit`, `health`, `plan-sprint`,
 `backlog`, `code-to-board`, `retro`, `pulse`, `release-notes`, `wiki`, `pipelines`, `remind`, `review-pr` — read
 `<skill-dir>/commands/sage-<name>.md` and follow it, using the rest of the request as its `$ARGUMENTS`.
 Example: `/sage start 1234` → `commands/sage-start.md` with arguments `1234`. Anything else (or no name):
@@ -44,8 +44,11 @@ OBSERVE → ANALYZE → PLAN → APPROVE (when required) → EXECUTE → VERIFY 
   comment) is auto-approved (`policies.startWork.approval`); creating a new ticket still needs approval.
 - **Plain language.** Ticket titles, descriptions, acceptance criteria and comments you draft are written in
   everyday words anyone on the team could follow.
-- **Git.** The only git write is `sage start` creating/switching a local branch. Never push, reset, delete
-  branches or discard uncommitted work.
+- **Git.** `sage start` creates/switches a local branch. Only two user-invoked workflows write more, and
+  only after the user approves each shown command: `ship` (commit, merge the default branch in, push the
+  work branch — never the default branch, never `--force`) and `finish` (after a confirmed merge: remove a
+  clean worktree, pull `--ff-only`, delete the PR's source branch when it has no commits outside the PR).
+  Never reset, rebase a pushed branch, or discard uncommitted work.
 - **Dry run first.** Always run `apply` without `--execute` first, show the result, and only then run with
   `--execute` and the specific action IDs the user approved. Never use `--approve all` unless the user
   explicitly says "approve all" after seeing the list.
@@ -109,7 +112,8 @@ Then help the user fill `.sage/config.yaml` (`azureDevOps.organization` = `https
 | "re-run the pipeline", "retry the build" | `workflows/pipelines.md` (approval first) | `apply` (plan) / `run-pipeline` |
 | "start working on 1234", "pick up a task", "create a ticket and start" | `workflows/start-work.md` | `start` |
 | "review PR 887", "review <ADO PR URL>", "post the findings on the PR" | `workflows/pr-review.md` | `az repos pr` + `git diff` (no engine command) |
-| "raise a PR", "open a pull request for this branch" | run `/code-review` first and show the findings; push the branch; `az repos pr create --work-items <branch ticket>`; put the wiki page URLs in the description | `az repos pr create` (no engine command) |
+| "raise a PR", "ship it", "commit and raise PR", "open a pull request for this branch" | `workflows/ship.md` (code review first) | git + `az repos pr create` (no engine command) |
+| "PR merged", "finish the task", "remove the worktree and branch", "clean up after merge" | `workflows/finish-work.md` | git + `sync` (board) + `wiki` |
 | "which wiki pages does my change touch" | `workflows/wiki-sync.md` (page-map path) | `wiki-pages` |
 | "is my local backlog in step with the board" | read-only comparison; fixes go through `start --local-id` or `comment` | `local-backlog` |
 | "sync backlog status to the board", "I marked b-… done" | file → board only: preview, show the plan, then `--approve <ids> --execute` after the user's OK | `local-backlog --sync [--local-id <id>]` |
