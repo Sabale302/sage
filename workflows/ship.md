@@ -7,7 +7,8 @@ PR build. The pair to `start-work.md` (before) and `finish-work.md` (after merge
 **Triggers:** "raise a PR", "ship it", "open a pull request for this branch", "commit and raise PR",
 "push and create the PR", `/sage ship`.
 
-**Writes (each one shown first, done only after the user says yes):** a local commit, a merge of the default
+**Writes (each one shown first, done only after the user says yes, unless the user's instructions, for
+example `CLAUDE.md`, give standing approval for review -> fix -> draft PR; then do them without stops):** a local commit, a merge of the default
 branch into the work branch, `git push` of the work branch, one PR (`az repos pr create`). Never push the
 default branch, never `--force`, never rebase a pushed branch, never complete or approve the PR.
 
@@ -30,7 +31,8 @@ git fetch origin
 ## 1. Code review (mandatory)
 
 Run the `code-review` skill on the changes that will go into the PR (`git diff origin/<default>...HEAD`
-plus uncommitted changes). Show the findings. Fix the ones the user approves. If it found nothing, say so.
+plus uncommitted changes). Show the findings. Fix the ones the user approves (with standing approval: fix
+all, verify, and list each fix in the report). If it found nothing, say so.
 Do not skip this step, also when the user only said "raise the PR".
 
 ## 2. Commit
@@ -69,7 +71,8 @@ git push -u origin <branch>
 - **Wiki pages:** list the pages the change touches (`sage wiki-pages`) as links under "Docs to update after
   merge". Do not edit the wiki now: an abandoned PR must not change the docs. `finish-work.md` does it.
 - **Reviewers:** only the ones the user names (`--reviewers`); never add people on your own.
-- Show the title, description, target branch and linked ticket(s). Create after approval.
+- Show the title, description, target branch and linked ticket(s). Create after approval (with standing
+  approval: create it at once with `--draft`, and report it).
 
 ## 6. Create the PR
 

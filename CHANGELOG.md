@@ -5,6 +5,9 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Ship honours standing approval.** When the user's instructions (for example `CLAUDE.md`) give standing approval for review -> fix -> draft PR, `workflows/ship.md` and `/sage-ship` fix all review findings, push the work branch and create the PR with `--draft` without stops, then report each fix. The default stays "show first, ask" (`workflows/ship.md`, `commands/sage-ship.md`).
+
 ## [1.6.3] — 2026-12-05
 
 ### Fixed
