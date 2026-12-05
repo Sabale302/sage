@@ -37,7 +37,10 @@ async function remind({ adapter, config, snapshot = {}, repoPath = null, as = nu
   const br = branch !== undefined ? branch : currentBranch(repoPath);
   const report = { branch: br, branchIds: br ? ids.idsFromBranch(br, config) : [], ado: false, adoNote: null, myOpen: [], mergedNotDone: [], activePr: null };
   if (!adapter) {
-    report.adoNote = 'Azure DevOps not reachable; showing git only';
+    const ado = (config && config.azureDevOps) || {};
+    report.adoNote = (!ado.organization || !ado.project)
+      ? 'Azure DevOps is not set up for this repository (no organization/project in config; run `sage init`); showing git only'
+      : 'Azure DevOps not reachable; showing git only';
     return report;
   }
   const ctx = await gatherContext({ adapter, snapshot, as });

@@ -388,6 +388,8 @@ test('remind: git only without Azure DevOps; hook mode never throws', async () =
   const r = await remind({ adapter: null, config, branch: 'main' });
   assert.equal(r.ado, false);
   assert.match(renderRemind(r), /not reachable/);
+  const bare = await remind({ adapter: null, config: { azureDevOps: {} }, branch: 'main' });
+  assert.match(bare.adoNote, /not set up/);
   const slow = { getMe: () => new Promise(() => {}) };
   const t = await runRemind({ adapter: slow, config, branch: 'x' }, { hook: true, timeoutMs: 50 });
   assert.match(t.adoNote, /timed out/);
