@@ -91,14 +91,17 @@ For a team that kept its backlog in a markdown file (`localBacklog.path`):
 4. Run: `sage local-backlog --migrate --approve <ids> --execute`. This creates the tickets, moves the
    states, and writes the `ado:` links for the created tickets into the file. Links to tickets found by tag
    need their own approval: add `links` (`--approve <ids>,links`) or use `--approve all`.
-5. Re-run until nothing is left. `limits.maxCreatesPerRun` caps each run; the next run continues.
+5. Re-run until nothing is left. `limits.maxCreatesPerRun` (default 5) caps each run; the next run
+   continues. For example, 27 new tickets take 6 runs.
 
 Dropped items: the move to the removed state is held unless a temporary policies file allows it for this
 run only. SAGE loads one policies file, so make a full copy:
 
-1. Copy `.sage/policies.yaml` to `.sage/policies.migrate.yaml`.
+1. Copy `.sage/policies.yaml` to `.sage/policies.migrate.yaml`. If the repo has no `.sage/policies.yaml`,
+   copy the skill's `config/policies.yaml`.
 2. Add this under `protected:` in the copy (block style; the config reader does not read `{ a: b }`).
-   This map replaces the default one, so keep all three modules:
+   The default map already allows `backlog-drop` and `backlog-merge`. This map replaces it, so keep
+   those two and add `local-backlog-migrate`:
    ```yaml
      allowTransitionTo:
        backlog-drop:

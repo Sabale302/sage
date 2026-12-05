@@ -251,7 +251,7 @@ function renderMigration(m, { path: file, execution, links }) {
     for (const a of m.plan.actions) {
       if (a.type === 'create_work_item') {
         const f = a.payload.fields;
-        L.push(`- ${a.id}: create ${a.payload.type} "${f['System.Title']}"${a.payload.state ? `, then ${a.payload.state}` : ''} — tags ${f['System.Tags'] || 'none'} (${a.reason})`);
+        L.push(`- ${a.id}: create ${a.payload.type} "${f['System.Title']}"${a.payload.state ? `, then ${a.payload.state}` : ', stays in the initial state'} — tags ${f['System.Tags'] || 'none'} (${a.reason})`);
       } else L.push(`- ${a.id}: #${a.workItemId} ${a.payload.from} → ${a.payload.to} (${a.reason})`);
     }
     for (const s of m.plan.skipped) L.push(`- skipped: ${s.action.type === 'create_work_item' ? `create "${s.action.payload.fields['System.Title']}"` : `#${s.action.workItemId} → ${s.action.payload.to}`}: ${s.reason}`);

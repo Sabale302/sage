@@ -9,6 +9,18 @@ const { createAdapter } = require('./adapters');
 const fs = require('fs');
 const path = require('path');
 const { loadPageMap } = require('./wiki-pages');
+const localBacklog = require('./local-backlog');
+
+/** WARN text when the local backlog file repeats an id and ticketTags has no second tag to tell the items apart. */
+function duplicateIdWarning(text, lb) {
+  const count = new Map();
+  for (const it of localBacklog.parse(text, lb)) count.set(it.id, (count.get(it.id) || 0) + 1);
+  const dup = [...count].filter(([, n]) => n > 1).map(([id]) => id);
+  if (!dup.length || (lb.ticketTags || []).length > 1) return null;
+  return `localBacklog: ${dup.length} id(s) occur more than once in ${lb.path} (for example ${dup[0]}), and ` +
+    `ticketTags has only ${JSON.stringify(lb.ticketTags || [])}. The migration cannot tell those items apart: ` +
+    `add a second tag that the tickets carry, for example '<prefix>:{slug}'.`;
+}
 
 /** Optional per-project files named in config; each is checked only when set. */
 function optionalFiles(config) {
@@ -89,6 +101,12 @@ async function doctor({ configPath, env = process.env, out = console.log } = {})
         if (fs.existsSync(path.resolve(loaded.config.git.repoPath || '.', pm))) { fail(`wiki page map: ${e.message}`); configFail = true; }
       }
     }
+    const lb = loaded.config.localBacklog || {};
+    const lbFile = lb.path && path.resolve(loaded.config.git.repoPath || '.', lb.path);
+    if (lbFile && fs.existsSync(lbFile)) {
+      const w = duplicateIdWarning(fs.readFileSync(lbFile, 'utf8'), lb);
+      if (w) warn(w);
+    }
     if (loaded.validation.liveReady && !configFail) {
       const { adapter, method, reason } = await createAdapter(loaded.config, loaded.validation, { env });
       if (!adapter || typeof adapter.getProject !== 'function') {
@@ -110,4 +128,4 @@ async function doctor({ configPath, env = process.env, out = console.log } = {})
   return code;
 }
 
-module.exports = { doctor };
+module.exports = { doctor, duplicateIdWarning };

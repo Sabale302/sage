@@ -5,6 +5,16 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.3] — 2026-12-05
+
+### Added
+- **Doctor warns about duplicate local ids:** `sage doctor` shows a WARN when the local backlog file repeats an id and `localBacklog.ticketTags` has only one tag. Before, the user saw the problem only in a migrate dry run, as items listed "ambiguous" (19 in buildnova) (`scripts/lib/doctor.js`, `tests/capture.test.js`).
+- **Migrate preview shows the state of every create:** a create without a target state now says "stays in the initial state". Before, the line showed no state, and the user could not tell if a state was missing (`scripts/lib/local-backlog-migrate.js`, `tests/capture.test.js`).
+
+### Fixed
+- **Repo copy fails the repo's linters:** the project-scoped install note now says to exclude `.claude/skills/sage` from the repo's linters and formatters. Before, buildnova's CI ran `biome check .` on the copy and the PR build failed with 126 errors (`README.md`).
+- **Migration doc gaps:** the dropped-items steps now say to copy the skill's `config/policies.yaml` when the repo has no `.sage/policies.yaml`, that the default map already allows `backlog-drop` and `backlog-merge` (add `local-backlog-migrate`), and that `maxCreatesPerRun` (default 5) means 27 new tickets take 6 runs (`workflows/backlog-capture.md`).
+
 ## [1.5.2] — 2026-12-05
 
 ### Added

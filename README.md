@@ -85,6 +85,9 @@ Options: `--target <dir>`, `--commands-target <dir>`, `--force` (overwrite a non
 
 For a **project-scoped** install, point the targets at the repo:
 `node scripts/install.js --target <repo>/.claude/skills/sage --commands-target <repo>/.claude/commands`.
+Exclude `<repo>/.claude/skills/sage` from the repo's linters and formatters (for example Biome
+`files.includes`, `.eslintignore`, `.prettierignore`). The copy must stay identical to the package, so the
+next upgrade can overwrite it.
 `commands/` in this repository is the source of truth for slash commands.
 
 ### Manual

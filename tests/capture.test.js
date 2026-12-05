@@ -273,6 +273,26 @@ test('migrate: a ticket claimed by two items is ambiguous; dropped needs the tem
   assert.equal(ok.plan.actions[0].payload.state, 'Removed');
 });
 
+test('doctor: warns about duplicate local ids only when ticketTags cannot tell them apart', () => {
+  const { duplicateIdWarning } = require('../scripts/lib/doctor');
+  const lb = (ticketTags) => ({ ...LB_CFG, path: 'backlog.md', ticketTags });
+  assert.match(duplicateIdWarning(MIG_FILE, lb(['{id}'])), /1 id\(s\) occur more than once in backlog\.md \(for example b-4\)/);
+  assert.equal(duplicateIdWarning(MIG_FILE, lb(['{id}', 'bnk:{slug}'])), null);
+  assert.equal(duplicateIdWarning(MIG_FILE.replace('## dup-b  <!-- id: b-4 -->', '## dup-b  <!-- id: b-40 -->'), lb(['{id}'])), null);
+});
+
+test('migrate: a create without a target state says it stays in the initial state', () => {
+  const s = migSetup();
+  const m = MIG.planMigration(MIG_FILE, s.snapshot.workItems, s.opts);
+  const txt = MIG.renderMigration(m, { path: 'backlog.md' });
+  const creates = m.plan.actions.filter((a) => a.type === 'create_work_item');
+  assert.ok(creates.length > 0);
+  for (const a of creates) {
+    const line = txt.split('\n').find((l) => l.startsWith(`- ${a.id}: create `));
+    assert.match(line, a.payload.state ? new RegExp(`, then ${a.payload.state} — `) : /, stays in the initial state — /);
+  }
+});
+
 test('migrate: writeLinks bottom-up, then a re-run sees every item as linked', () => {
   const s = migSetup();
   const m = MIG.planMigration(MIG_FILE, s.snapshot.workItems, s.opts);
