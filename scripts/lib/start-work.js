@@ -199,7 +199,7 @@ function findDuplicates(title, openItems, policies) {
  * to the description under "Done when".
  */
 function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now = new Date() }) {
-  const { type, title, description = '', acceptanceCriteria = '', parentId = null } = draft;
+  const { type, title, description = '', acceptanceCriteria = '', parentId = null, areaPath = null } = draft;
   const warnings = [];
   if (!type) throw new Error('a work-item type is required (--wi-type Task|Bug|"Product Backlog Item"|...)');
   if (isBlank(title)) throw new Error('a title is required (--title "...")');
@@ -223,6 +223,7 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   else warnings.push('could not tell who you are, so the new ticket will be unassigned (pass --as "<your name>")');
   const sw = config.startWork || {};
   if (sw.moveToCurrentSprint !== false && !noSprint && ctx.iteration && ctx.iteration.path) fields['System.IterationPath'] = ctx.iteration.path;
+  if (areaPath) fields['System.AreaPath'] = areaPath;
   const requireParent = (config.workItems && config.workItems.requireParent) || [];
   if (!parentId && requireParent.includes(type)) warnings.push(`${type} items are normally linked to a parent (pass --parent <id>)`);
 
@@ -379,6 +380,7 @@ function renderStart(r) {
       L.push(`- Type: ${a.payload.type}`, `- Title: ${f['System.Title']}`);
       if (a.payload.parentId) L.push(`- Parent: #${a.payload.parentId}`);
       if (f['System.IterationPath']) L.push(`- Sprint: ${f['System.IterationPath']}`);
+      if (f['System.AreaPath']) L.push(`- Area: ${f['System.AreaPath']}`);
     }
     if (r.created) L.push('', `Created #${r.created.id}.`);
     L.push('');

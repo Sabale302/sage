@@ -120,8 +120,10 @@ Set in `policies.yaml` → `startWork.approval`:
    draft. Never assume or fill gaps with guesses.**
 3. **Preview** (checks for look-alike tickets):
    ```bash
-   sage start --new --wi-type "<Type>" --title "<title>" --description "<desc>" --ac "<done when>" [--parent <N>] [--local-id <id>]
+   sage start --new --wi-type "<Type>" --title "<title>" --description "<desc>" --ac "<done when>" [--parent <N>] [--area "<Project\Area>"] [--local-id <id>]
    ```
+   Pass `--area` when the ticket belongs to an area other than the project's default (for example the area
+   of its parent). Without it, Azure DevOps uses the default area.
    If the team keeps a local backlog file (`localBacklog.path`) and the work is an item in it, pass
    `--local-id <id>`: after creating the ticket SAGE writes its number under that item (`- **ado:** #<N>`). The
    preview warns when a local backlog is set but no `--local-id` was given. `--local-id` also works with

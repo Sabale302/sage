@@ -171,7 +171,8 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   const project = (config.azureDevOps && config.azureDevOps.project) || null;
   const iteration = cap.iterationPath || project;
   if (iteration) fields['System.IterationPath'] = iteration;
-  if (cap.areaPath) fields['System.AreaPath'] = cap.areaPath;
+  const area = draft.areaPath || cap.areaPath;
+  if (area) fields['System.AreaPath'] = area;
   const payload = { type, fields };
   if (draft.parentId) payload.parentId = draft.parentId;
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
@@ -298,6 +299,16 @@ function renderItem(r) {
   }
   if (r.plan) {
     const actions = new Map(r.plan.actions.map((a) => [a.id, a]));
+    for (const a of r.plan.actions.filter((x) => x.type === 'create_work_item')) {
+      const f = a.payload.fields || {};
+      L.push('### New ticket', '', `- Type: ${a.payload.type}`, `- Title: ${f['System.Title'] || ''}`);
+      if (a.payload.parentId) L.push(`- Parent: #${a.payload.parentId}`);
+      if (f['System.IterationPath']) L.push(`- Iteration: ${f['System.IterationPath']}`);
+      if (f['System.AreaPath']) L.push(`- Area: ${f['System.AreaPath']}`);
+      if (f['System.Tags']) L.push(`- Tags: ${f['System.Tags']}`);
+      if ((a.payload.relations || []).length) L.push(`- Related: ${a.payload.relations.map((x) => `#${x.targetId}`).join(', ')}`);
+      L.push('');
+    }
     L.push('### Board updates', '');
     for (const x of (r.execution && r.execution.results) || []) {
       const a = actions.get(x.id);

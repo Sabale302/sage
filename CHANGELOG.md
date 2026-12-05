@@ -5,6 +5,14 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-05
+
+### Added
+- **Area path on new tickets:** `sage start --new` and `sage item add` take `--area "Project\Area"`. For `item add` it overrides `capture.areaPath`. Before, a new ticket always got the project's default area (or `capture.areaPath`), and the user had to fix it with `az boards work-item update --area` after each create (`scripts/sage.js`, `scripts/lib/start-work.js`, `scripts/lib/capture.js`, `workflows/start-work.md`, `workflows/backlog-capture.md`, `tests/start-work.test.js`, `tests/capture.test.js`).
+
+### Fixed
+- **`item add` preview hid the draft:** the Markdown output of `sage item add` now shows a "New ticket" block (type, title, parent, iteration, area, tags, related links) before the board updates. Before, the preview said only "new backlog item: not in --approve list", so the user had to read `--format json` to review the draft before approval (`scripts/lib/capture.js`, `tests/capture.test.js`).
+
 ## [1.5.0] — 2026-12-05
 
 ### Fixed

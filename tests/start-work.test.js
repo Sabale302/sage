@@ -303,6 +303,15 @@ test('create: requirement ACs use their own field; missing parts produce warning
   assert.throws(() => SW.buildCreatePlan({ title: 'x' }, ctx, { config, policies }), /type is required/);
 });
 
+test('create: --area sets the area path and the preview shows it', async () => {
+  const s = setup();
+  const dry = await run(s, { draft: { ...DRAFT, areaPath: 'Example\\Platform' }, opts: { as: 'Dev C', execute: true } });
+  assert.equal(dry.plan.actions[0].payload.fields['System.AreaPath'], 'Example\\Platform');
+  assert.match(SW.renderStart(dry), /- Area: Example\\Platform/);
+  const none = await run(setup(), { draft: DRAFT, opts: { as: 'Dev C' } });
+  assert.equal(none.plan.actions[0].payload.fields['System.AreaPath'], undefined, 'no area unless asked');
+});
+
 test('create: no ticket without a real description — the draft and the executor both refuse', async () => {
   const s = setup();
   for (const description of [undefined, '', 'tbd']) {

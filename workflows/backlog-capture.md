@@ -25,10 +25,12 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
 3. **Add.** Draft the title and description in plain words, from what the user said. Do not invent scope.
    If the work is not clear, ask. Then run:
    ```bash
-   sage item add --tag <tag> --title "..." --description "what the work is and why" [--related 12,34] [--parent N]
+   sage item add --tag <tag> --title "..." --description "what the work is and why" [--related 12,34] [--parent N] [--area "Project\Area"]
    ```
    The type comes from `capture.typeByTag` (or `--wi-type`). The ticket goes to `capture.iterationPath`
-   (default: the project root, so the backlog, not a sprint). The engine stops when an open ticket has a
+   (default: the project root, so the backlog, not a sprint). The area is `--area`, else `capture.areaPath`,
+   else the project's default area. The preview shows the draft (type, title, parent, iteration, area, tags,
+   related links): read it out to the user before you approve. The engine stops when an open ticket has a
    very similar title; extend that ticket, or pass `--force` only after the user confirms it is new work.
 4. **Link.** Search again for tickets the new one touches: the same module or file, one that blocks or
    unblocks it, a follow-up of the same work. Put them in `--related` (on add or extend). Show the links in

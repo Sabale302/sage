@@ -120,6 +120,18 @@ test('item add: new ticket with mapped type, tags, root iteration and related li
   assert.throws(() => CAP.buildAddPlan({ tag: 'idea', title: 'x', description: 'a description that is long enough to pass' }, s.opts), /typeByTag/);
 });
 
+test('item add: --area overrides capture.areaPath; the preview shows the draft', () => {
+  const s = setup();
+  const draft = { tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.', related: [103], parentId: 101 };
+  const withArea = CAP.buildAddPlan({ ...draft, areaPath: 'Example\\Platform' }, s.opts).plan;
+  assert.equal(withArea.actions[0].payload.fields['System.AreaPath'], 'Example\\Platform');
+  const cfgArea = { ...s.opts, config: { ...s.opts.config, capture: { ...s.opts.config.capture, areaPath: 'Example\\Ops' } } };
+  assert.equal(CAP.buildAddPlan(draft, cfgArea).plan.actions[0].payload.fields['System.AreaPath'], 'Example\\Ops');
+  assert.equal(CAP.buildAddPlan({ ...draft, areaPath: 'Example\\Platform' }, cfgArea).plan.actions[0].payload.fields['System.AreaPath'], 'Example\\Platform');
+  const txt = CAP.renderItem({ command: 'add', plan: withArea, execution: { execute: false, results: [{ id: 'A-001', status: 'not-approved', detail: 'x' }] } });
+  assert.match(txt, /### New ticket\n\n- Type: Product Backlog Item\n- Title: Bulk export\n- Parent: #101\n- Iteration: Example\n- Area: Example\\Platform\n- Tags: feature; captured\n- Related: #103/);
+});
+
 test('item add --extend: comment + related links, no create', () => {
   const s = setup();
   const { plan } = CAP.buildAddPlan({ extendId: 103, title: 'Also export filters', description: 'Keep the filters', related: [111, 103] }, s.opts);

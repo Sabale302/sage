@@ -62,7 +62,7 @@ Commands:
   start --id N [--take] [--commit-type fix] [--scope s] [--dev name] [--execute]
                                  Start work: assign to you, move into the sprint and to "started",
                                  comment, create branch <dev>/<type>/<id>-<slug> (never pushes)
-  start --new --wi-type Task --title "..." [--description ..] [--ac ..] [--parent N]
+  start --new --wi-type Task --title "..." [--description ..] [--ac ..] [--parent N] [--area "Project\\Area"]
         [--approve A-001] [--execute] [--force]
                                  Create a ticket (needs --approve), then start work on it
         Other start flags: --no-branch --no-sprint --no-comment --as "<name>" (mock only) --repo <path>
@@ -83,7 +83,8 @@ Commands:
                                  tickets also need "links" (or all) in --approve. Safe to re-run
   item find --text "..."         Open tickets that share words with the text (judge by meaning)
   item add --title ".." --description ".." [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
-                                 New backlog ticket (type from capture.typeByTag; refuses a likely duplicate)
+        [--area "Project\\Area"] New backlog ticket (type from capture.typeByTag; refuses a likely duplicate);
+                                 --area overrides capture.areaPath
   item add --extend N --title ".." [--description ..] [--related 1,2]
                                  Add the detail to an existing ticket as a comment instead
   item done --id N [--note "outcome"]      Outcome comment + completion state
@@ -329,7 +330,8 @@ async function cmdStart(flags) {
     if (!flags.title) throw new UsageError('start --new needs --title "..."');
     const parentId = flags.parent !== undefined ? parseInt(flags.parent, 10) : null;
     if (flags.parent !== undefined && (!Number.isInteger(parentId) || parentId <= 0)) throw new UsageError('--parent must be a work item number');
-    draft = { type: flags['wi-type'], title: flags.title, description: flags.description || '', acceptanceCriteria: flags.ac || '', parentId };
+    draft = { type: flags['wi-type'], title: flags.title, description: flags.description || '', acceptanceCriteria: flags.ac || '', parentId,
+      areaPath: areaFlag(flags) };
   }
   const snapshot = flags.snapshot ? readJson(flags.snapshot, 'snapshot') : {};
   const { adapter, method, reason } = await createAdapter(loaded.config, loaded.validation, { snapshot });
@@ -483,6 +485,13 @@ function idList(flags, name) {
   if (ids.some((n) => !Number.isInteger(n) || n <= 0)) throw new UsageError(`--${name} must be a comma-separated list of work item numbers`);
   return [...new Set(ids)];
 }
+/** `--area "Project\Area"` for a new ticket; null when not given. */
+function areaFlag(flags) {
+  if (flags.area === undefined) return null;
+  const area = typeof flags.area === 'string' ? flags.area.trim() : '';
+  if (!area) throw new UsageError('--area needs an area path, e.g. --area "MyProject\\Platform"');
+  return area;
+}
 
 /** `item find|add|done|drop|merge`: the backlog lives on the board. */
 async function cmdItem(flags, sub) {
@@ -520,7 +529,7 @@ async function cmdItem(flags, sub) {
     const extendId = idFlag(flags, 'extend', false);
     const related = idList(flags, 'related');
     const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related,
-      parentId: idFlag(flags, 'parent', false), extendId };
+      parentId: idFlag(flags, 'parent', false), extendId, areaPath: areaFlag(flags) };
     if (extendId) {
       const [ext] = await fetch([extendId]);
       draft.extendItem = ext;
