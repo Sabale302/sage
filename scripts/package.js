@@ -36,6 +36,18 @@ function copyTree(src, dst, rel, files) {
 function installGuide(version) {
   return `# S.A.G.E. ${version} — install
 
+## Already in your repo?
+
+If this folder is \`<repo>/.claude/skills/sage\`, your team already installed SAGE. Do not copy it again.
+1. Sign in to Azure DevOps once: \`az login\`, or set AZURE_DEVOPS_EXT_PAT.
+2. Restart Claude Code in the repo.
+3. In the repo folder, run \`node .claude/skills/sage/scripts/sage.js doctor\` to check the sign-in and the connection.
+
+The repo's \`.sage/config.yaml\` already holds the project settings. Type commands as \`/sage <name>\`,
+for example \`/sage backlog add\` or \`/sage start\`.
+
+## Install for yourself
+
 1. Find your Claude folder:
    - Windows: C:\\Users\\<you>\\.claude
    - macOS / Linux: ~/.claude

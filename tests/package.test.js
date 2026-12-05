@@ -37,6 +37,9 @@ test('package: one drop-in sage folder, valid zip, no user data or tests', () =>
   const zip = readZip(fs.readFileSync(r.zip));
   const names = Object.keys(zip);
   assert.ok(names.includes('sage/INSTALL.md'));
+  const guide = zip['sage/INSTALL.md'].toString('utf8');
+  assert.match(guide, /## Already in your repo\?/);
+  assert.match(guide, /Do not copy it again/);
   assert.ok(names.includes('sage/SKILL.md'));
   assert.ok(names.includes('sage/scripts/sage.js'));
   assert.ok(names.includes('sage/config/config.example.yaml'));

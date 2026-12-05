@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.5] — 2026-12-05
+
+### Added
+- **Install guide for a repo copy:** the packaged `INSTALL.md` now starts with "Already in your repo?". It tells a teammate with `<repo>/.claude/skills/sage` to sign in, restart Claude Code and run `sage.js doctor`, and not to copy SAGE again. Before, the guide had only the personal install steps, and a teammate could think SAGE needed a second install (`scripts/package.js`, `tests/package.test.js`).
+
 ## [1.5.4] — 2026-12-05
 
 ### Fixed
