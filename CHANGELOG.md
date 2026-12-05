@@ -5,6 +5,12 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.4] — 2026-12-05
+
+### Fixed
+- **Project-scoped install made duplicate commands:** the README now says to use `--no-commands` for a repo copy. Before, it said to copy the commands to `<repo>/.claude/commands`, and buildnova got 18 `sage*.md` files that duplicated the skill's `commands/` (`README.md`).
+- **Reminder named commands that a repo copy does not have:** `sage remind` now says `/sage wiki`, `/sage sync my` and `/sage start`. These work in a user install and in a repo copy. Before, it said `/sage-wiki` and the other `/sage-<name>` forms, which exist only in a user install (`scripts/lib/remind.js`, `tests/features-1.3.test.js`).
+
 ## [1.5.3] — 2026-12-05
 
 ### Added

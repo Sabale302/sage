@@ -83,8 +83,10 @@ node scripts/install.js --uninstall      # remove skill + sage*.md commands
 Options: `--target <dir>`, `--commands-target <dir>`, `--force` (overwrite a non-SAGE directory),
 `--no-commands`. The installer never copies `tests/`, `.sage/`, or your `config/config.yaml`.
 
-For a **project-scoped** install, point the targets at the repo:
-`node scripts/install.js --target <repo>/.claude/skills/sage --commands-target <repo>/.claude/commands`.
+For a **project-scoped** install, point the skill target at the repo and skip the command copies:
+`node scripts/install.js --target <repo>/.claude/skills/sage --no-commands`.
+The skill routes `/sage <name>` to its own `commands/sage-<name>.md`, so the repo needs no
+`.claude/commands/sage*.md`. Copies there duplicate the skill's files and drift after an upgrade.
 Exclude `<repo>/.claude/skills/sage` from the repo's linters and formatters (for example Biome
 `files.includes`, `.eslintignore`, `.prettierignore`). The copy must stay identical to the package, so the
 next upgrade can overwrite it.

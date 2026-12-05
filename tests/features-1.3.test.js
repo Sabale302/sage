@@ -484,8 +484,8 @@ test('remind: branch ticket, open PR, merged-but-open tickets', async () => {
   assert.deepEqual(r.mergedNotDone.map((w) => [w.id, w.prId]), [[101, 50]]);
   assert.deepEqual(r.myOpen.map((w) => w.id).sort(), [101, 113]);
   const text = renderRemind(r, { hook: true });
-  assert.match(text, /\/sage-wiki/);
-  assert.match(text, /\/sage-sync my/);
+  assert.match(text, /\/sage wiki/);
+  assert.match(text, /\/sage sync my/);
 });
 
 test('remind: git only without Azure DevOps; hook mode never throws', async () => {

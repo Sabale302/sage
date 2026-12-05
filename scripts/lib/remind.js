@@ -2,7 +2,7 @@
 /**
  * `sage remind` — a short, read-only nudge, meant to run at the start of a Claude session (SessionStart hook).
  * Shows: the ticket behind the current branch, my open tickets, my tickets whose PR is merged but which are
- * still open ("run /sage-sync my"), and an active PR for the current branch ("run /sage-wiki").
+ * still open ("run /sage sync my"), and an active PR for the current branch ("run /sage wiki").
  * Never writes anything. In --hook mode it never fails: errors and slowness become a one-line note.
  */
 const { execFileSync } = require('child_process');
@@ -79,15 +79,15 @@ function renderRemind(r, { hook = false } = {}) {
     lines.push(`- Branch \`${r.branch}\`${t}`);
   }
   if (r.adoNote) lines.push(`- ${r.adoNote}`);
-  if (r.activePr) lines.push(`- PR !${r.activePr.id} is open for this branch → run /sage-wiki to update the wiki pages this change touches`);
+  if (r.activePr) lines.push(`- PR !${r.activePr.id} is open for this branch → run /sage wiki to update the wiki pages this change touches`);
   if (r.mergedNotDone.length) {
-    lines.push(`- ${r.mergedNotDone.length} of your ticket(s) have merged code but are still open → run /sage-sync my`);
+    lines.push(`- ${r.mergedNotDone.length} of your ticket(s) have merged code but are still open → run /sage sync my`);
     for (const w of r.mergedNotDone.slice(0, MAX_LISTED)) lines.push(`  - #${w.id} ${w.title} [${w.state}] (PR !${w.prId})`);
   }
   if (r.ado) {
     if (!r.myOpen.length) lines.push('- No open tickets assigned to you');
     else {
-      lines.push(`- Your open tickets: ${r.myOpen.length}${hook ? ' (run /sage-start to pick one)' : ''}`);
+      lines.push(`- Your open tickets: ${r.myOpen.length}${hook ? ' (run /sage start to pick one)' : ''}`);
       if (!hook) for (const w of r.myOpen.slice(0, MAX_LISTED)) lines.push(`  - #${w.id} ${w.title} [${w.state}]`);
     }
   }
