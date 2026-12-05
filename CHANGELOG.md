@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-05
+
 ### Added
 - **`sage item find --parent N`** lists the open children of N, by id; with `--text` it ranks only those children. Start-work step 1a uses it to list the open User Stories under a Feature (`scripts/sage.js`, `scripts/lib/capture.js`, `workflows/start-work.md`, `references/engine-contract.md`, tests).
 
