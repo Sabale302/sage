@@ -81,9 +81,10 @@ Commands:
                                  its localBacklog.ticketTags, create tickets for the rest, propose drift moves.
                                  Writes "ado:" links into the file only with --execute; links to found
                                  tickets also need "links" (or all) in --approve. Safe to re-run
-  item find --text "..." [--parent N]
-  item find --parent N           Open tickets that share words with the text (judge by meaning);
-                                 --parent N keeps only the open children of N
+  item find --text "..." [--parent N] [--wi-type T]
+                                 Open tickets that share words with the text (judge by meaning)
+  item find --parent N [--wi-type T]
+                                 All open children of N, by id (N must exist); --wi-type keeps one type
   item add --title ".." --description ".." [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
         [--area "Project\\Area"] New backlog ticket (type from capture.typeByTag; refuses a likely duplicate);
                                  --area overrides capture.areaPath
@@ -144,13 +145,17 @@ function writeFile(file, content) {
   fs.writeFileSync(file, content);
 }
 
+/** Absolute --repo path, or null. */
+const repoDirOf = (flags) => (flags.repo && flags.repo !== true ? path.resolve(String(flags.repo)) : null);
+/** Execution logs go to the project that --repo names (else the current directory), like its config. */
+const logDirOf = (flags) => path.join(repoDirOf(flags) || '.', '.sage', 'logs');
+
 function loadCfg(flags) {
   let loaded;
   try {
-    // --repo <path> is the project to work on, so its .sage/config.yaml wins over the one in the current
-    // directory. An explicit --config still resolves from the current directory.
-    const repo = flags.repo && flags.repo !== true ? path.resolve(String(flags.repo)) : undefined;
-    loaded = loadConfig({ configPath: flags.config && flags.config !== true ? path.resolve(String(flags.config)) : flags.config, cwd: repo });
+    // --repo <path> is the project to work on: its config wins over $SAGE_CONFIG and the cwd one; without a
+    // config of its own, the cwd lookup applies. An explicit --config resolves from the current directory.
+    loaded = loadConfig({ configPath: flags.config, repo: repoDirOf(flags) });
   } catch (e) {
     throw new UsageError(e.message);
   }
@@ -271,7 +276,7 @@ async function cmdApply(flags) {
   const policies = { ...loaded.policies, protected: { ...prot, allowTransitionTo: {} } };
   const exception = (prot.allowTransitionTo || {})[plan.module];
   const exec = await executePlan(plan, { adapter, policies, approve, execute: Boolean(flags.execute), snapshot, config: loaded.config,
-    logDir: path.join('.sage', 'logs'), now });
+    logDir: logDirOf(flags), now });
   if (exception && exception.length) {
     process.stdout.write(`Note: apply ignores the protected.allowTransitionTo exception for ${plan.module} (${exception.join(', ')}). ` +
       `For those moves run the command that builds the plan (e.g. sage item drop|merge, sage local-backlog --migrate).\n`);
@@ -294,7 +299,7 @@ async function cmdComment(flags) {
   let snapshot = {};
   if (flags.execute) ({ adapter, snapshot = {} } = await adapterForWrites(loaded, flags));
   else process.stdout.write(`Comment preview for #${id}:\n${html}\n\n`);
-  const exec = await executePlan(plan, { adapter, policies: loaded.policies, approve: 'all', execute: Boolean(flags.execute), snapshot, config: loaded.config, logDir: path.join('.sage', 'logs'), now });
+  const exec = await executePlan(plan, { adapter, policies: loaded.policies, approve: 'all', execute: Boolean(flags.execute), snapshot, config: loaded.config, logDir: logDirOf(flags), now });
   process.stdout.write(renderExecution(exec));
   return exec.results.some((r) => r.status === 'failed') ? 2 : 0;
 }
@@ -319,7 +324,7 @@ async function cmdRunPipeline(flags) {
   let snapshot = {};
   if (flags.execute) ({ adapter, snapshot = {} } = await adapterForWrites(loaded, flags));
   else process.stdout.write(`Pipeline run preview: definition ${definitionId} on ${sourceBranch}${commit ? ` at ${commit}` : ' (latest commit)'}\n\n`);
-  const exec = await executePlan(plan, { adapter, policies: loaded.policies, approve: 'all', execute: Boolean(flags.execute), snapshot, config: loaded.config, logDir: path.join('.sage', 'logs'), now });
+  const exec = await executePlan(plan, { adapter, policies: loaded.policies, approve: 'all', execute: Boolean(flags.execute), snapshot, config: loaded.config, logDir: logDirOf(flags), now });
   process.stdout.write(renderExecution(exec));
   return exec.results.some((r) => r.status === 'failed') ? 2 : 0;
 }
@@ -349,7 +354,7 @@ async function cmdStart(flags) {
       execute: Boolean(flags.execute), approve, now, take: Boolean(flags.take), as: flags.as, dev: flags.dev,
       commitType: flags['commit-type'], scope: flags.scope, noBranch: Boolean(flags['no-branch']), noSprint: Boolean(flags['no-sprint']),
       noComment: Boolean(flags['no-comment']), allSprints: Boolean(flags['all-sprints']), force: Boolean(flags.force),
-      repoPath: flags.repo, logDir: path.join('.sage', 'logs'), localId: flags['local-id'],
+      repoPath: flags.repo, logDir: logDirOf(flags), localId: flags['local-id'],
     },
   });
   const text = flags.format === 'json' ? JSON.stringify(report, null, 2) + '\n' : renderStart(report);
@@ -466,7 +471,7 @@ async function syncLocalBacklog({ flags, loaded, lb, local, workItems, ctx, adap
   if (flags['plan-out']) writeFile(flags['plan-out'], JSON.stringify(plan, null, 2));
   const approve = flags.approve === 'all' ? 'all' : flags.approve ? String(flags.approve).split(',').map((s) => s.trim()).filter(Boolean) : [];
   const exec = await executePlan(plan, { adapter: flags.execute ? adapter : null, policies, approve, execute: Boolean(flags.execute), snapshot: ctx.snap, config,
-    logDir: path.join('.sage', 'logs'), now });
+    logDir: logDirOf(flags), now });
   if (flags.format === 'json') emit(flags, JSON.stringify({ path: lb.path, live: true, ...result, sync: { blocked: sync.blocked, unchanged: sync.unchanged }, plan, execution: exec }, null, 2) + '\n');
   else {
     const listing = onlyId ? '' : localBacklog.render(result, { path: lb.path, live: true });
@@ -534,10 +539,18 @@ async function cmdItem(flags, sub) {
     const parentId = idFlag(flags, 'parent', false);
     const hasText = Boolean(flags.text) && flags.text !== true;
     if (!hasText && !parentId) throw new UsageError('item find needs --text "what the work is" or --parent <id>');
-    let open = await openItems();
+    const wiType = flags['wi-type'] && flags['wi-type'] !== true ? String(flags['wi-type']) : null;
     if (parentId) {
+      // A typo or a deleted id must not read as "no children" (start-work would then add a duplicate story).
+      const [parent] = await fetch([parentId]);
       report.parentId = parentId;
-      open = open.filter((w) => w.parentId === parentId);
+      if (!states.isOpen(parent, ctx.snap, config)) report.warnings.push(`#${parentId} ${parent.type} is ${parent.state}: do not add work under it`);
+    }
+    let open = await openItems();
+    if (parentId) open = open.filter((w) => w.parentId === parentId);
+    if (wiType) {
+      report.wiType = wiType;
+      open = open.filter((w) => String(w.type).toLowerCase() === wiType.toLowerCase());
     }
     if (hasText) {
       report.text = flags.text;
@@ -624,7 +637,7 @@ async function cmdItem(flags, sub) {
     report.plan = built.plan;
     if (flags['plan-out']) writeFile(flags['plan-out'], JSON.stringify(built.plan, null, 2));
     report.execution = await executePlan(built.plan, { adapter: flags.execute ? adapter : null, policies, approve: approveList(flags), execute: Boolean(flags.execute),
-      snapshot: ctx.snap, config, logDir: path.join('.sage', 'logs'), now });
+      snapshot: ctx.snap, config, logDir: logDirOf(flags), now });
   }
   emit(flags, flags.format === 'json' ? JSON.stringify(report, null, 2) + '\n' : capture.renderItem(report));
   if (report.refused) return 1;
@@ -656,7 +669,7 @@ async function migrateLocalBacklog(flags, loaded) {
   if (onlyId && !m.items) throw new UsageError(`local backlog item "${onlyId}" not found in ${lb.path}`);
   if (flags['plan-out']) writeFile(flags['plan-out'], JSON.stringify(m.plan, null, 2));
   const execution = await executePlan(m.plan, { adapter: flags.execute ? adapter : null, policies, approve: approveList(flags), execute: Boolean(flags.execute),
-    snapshot: ctx.snap, config, logDir: path.join('.sage', 'logs'), now });
+    snapshot: ctx.snap, config, logDir: logDirOf(flags), now });
   // Links to tickets found by tag are a file write without an action id: they need `--approve all` or `--approve links`.
   const approved = approveList(flags);
   const linksApproved = approved === 'all' || approved.includes('links');

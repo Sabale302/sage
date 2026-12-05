@@ -116,8 +116,9 @@ azureDevOps:
 
 All keys with comments: `config/config.example.yaml`. Governance (mode, approvals, limits, thresholds,
 protected fields): `config/policies.yaml` — default `mode: propose`, every action type `required`.
-Config lookup order: `--config`, `$SAGE_CONFIG`, `./.sage/config.yaml`, `./sage.config.yaml`,
-`<skill-dir>/config/config.yaml`.
+Config lookup order: `--config`, then `<repo>/.sage/config.yaml` and `<repo>/sage.config.yaml` (only with
+`--repo <repo>`), `$SAGE_CONFIG`, `./.sage/config.yaml`, `./sage.config.yaml`, `<skill-dir>/config/config.yaml`.
+With `--repo`, execution logs go to `<repo>/.sage/logs`.
 
 ## Authentication options
 

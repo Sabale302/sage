@@ -513,6 +513,19 @@ test('cli: item find --parent lists the open children only; with --text it ranks
   const neither = sage(['item', 'find', ...base], dir);
   assert.equal(neither.status, 1);
   assert.match(neither.stderr, /--text .* or --parent/);
+  // A missing parent is an error, not "no children".
+  const typo = sage(['item', 'find', ...base, '--parent', '99999'], dir);
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /not found: #99999/);
+  // A finished parent warns.
+  const done = sage(['item', 'find', ...base, '--parent', '104'], dir);
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /Heads up:.*#104 .* is Done/);
+  // --wi-type keeps one type (case-insensitive).
+  const bugs = sage(['item', 'find', ...base, '--parent', '20', '--wi-type', 'bug', '--format', 'json'], dir);
+  assert.equal(bugs.status, 0, bugs.stderr);
+  assert.deepEqual(JSON.parse(bugs.stdout).candidates.map((c) => c.id), [106, 116]);
+  assert.match(sage(['item', 'find', ...base, '--parent', '20', '--wi-type', 'Epic'], dir).stdout, /#20 has no open Epic children/);
 });
 
 test('cli: --repo <path> reads <path>/.sage/config.yaml, not the one in the current directory', () => {
@@ -524,6 +537,23 @@ test('cli: --repo <path> reads <path>/.sage/config.yaml, not the one in the curr
   const r = sage(['item', 'find', ...noConfig, '--parent', '20', '--format', 'json'], elsewhere);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout).candidates.some((c) => c.id === 101));
+  // The --repo config also beats $SAGE_CONFIG (here: a config with no Azure DevOps settings).
+  const bare = path.join(elsewhere, 'bare.yaml');
+  fs.writeFileSync(bare, 'auth:\n  method: azure-cli\n');
+  const env = { ...process.env, SAGE_CONFIG: bare };
+  const withEnv = spawnSync(process.execPath, [SAGE, 'item', 'find', ...noConfig, '--parent', '20'], { cwd: elsewhere, encoding: 'utf8', env });
+  assert.equal(withEnv.status, 0, withEnv.stderr);
+});
+
+test('cli: --repo without a config of its own falls back to the config in the current directory', () => {
+  const { dir, base } = cliDir();
+  fs.mkdirSync(path.join(dir, '.sage'));
+  fs.copyFileSync(path.join(dir, 'cfg.yaml'), path.join(dir, '.sage', 'config.yaml'));
+  const worktree = H.tmpDir('sage-capture-wt-');
+  const noConfig = base.filter((a, i) => a !== '--config' && base[i - 1] !== '--config').map((a) => (a === dir ? worktree : a));
+  const r = sage(['item', 'find', ...noConfig, '--snapshot', path.join(dir, 'snap.json'), '--parent', '20'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /#101/);
 });
 
 test('cli: local-backlog --migrate dry-runs, then links and creates with --execute', () => {

@@ -192,9 +192,16 @@ function readYamlFile(file) {
   }
 }
 
-function resolveConfigPath(explicit, cwd = process.cwd()) {
+/**
+ * Lookup order: --config, then <repo>/.sage/config.yaml and <repo>/sage.config.yaml (when --repo is given),
+ * then $SAGE_CONFIG, then the same two files in cwd, then the skill's own config/config.yaml. A --repo
+ * without a config of its own falls back to the cwd lookup (a worktree has no untracked .sage/).
+ */
+function resolveConfigPath(explicit, cwd = process.cwd(), repo = null) {
   const candidates = [
     explicit,
+    repo && path.join(repo, '.sage', 'config.yaml'),
+    repo && path.join(repo, 'sage.config.yaml'),
     process.env.SAGE_CONFIG,
     path.join(cwd, '.sage', 'config.yaml'),
     path.join(cwd, 'sage.config.yaml'),
@@ -335,8 +342,8 @@ function validate(config, policies) {
  * Load config + policies. Missing files fall back to defaults (so mock/snapshot analysis works offline).
  * @returns {{config, policies, configPath, policiesPath, validation}}
  */
-function loadConfig({ configPath: explicit, cwd } = {}) {
-  const configPath = resolveConfigPath(explicit, cwd);
+function loadConfig({ configPath: explicit, cwd, repo } = {}) {
+  const configPath = resolveConfigPath(explicit, cwd, repo);
   const userConfig = configPath ? readYamlFile(configPath) : {};
   const config = deepMerge(DEFAULT_CONFIG, userConfig);
   const policiesPath = resolvePoliciesPath(config, configPath);

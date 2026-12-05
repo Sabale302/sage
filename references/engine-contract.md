@@ -154,6 +154,10 @@ canceled, deleted or edited.
 
 ## 4. CLI (`node scripts/sage.js <command> [flags]`)
 
+Config lookup: `--config`, then `<repo>/.sage/config.yaml` and `<repo>/sage.config.yaml` (only with
+`--repo <repo>`), `$SAGE_CONFIG`, `./.sage/config.yaml`, `./sage.config.yaml`, `<skill-dir>/config/config.yaml`.
+With `--repo`, execution logs go to `<repo>/.sage/logs`; without it, to `./.sage/logs`.
+
 | Command | Purpose | Writes? |
 |---|---|---|
 | `doctor` | Environment, config, auth and connectivity check | no |
@@ -184,7 +188,7 @@ canceled, deleted or edited.
 | `local-backlog --sync [--local-id <id>] [--plan-out f] [--approve A-001\|all] [--execute]` | Plan `update_state` actions file → board: `inProgressStatuses` + ticket Proposed → workStarted; `doneStatuses` + ticket open → completion state (`qaSignOff`); `droppedStatuses` → Removed (skipped while `protected.neverTransitionTo` has it). Never moves a ticket back. JSON adds `{sync: {blocked, unchanged}, plan, execution}` | **only with --execute + --approve** |
 | `local-backlog --migrate [--local-id <id>] [--plan-out f] [--approve A-001,links\|all] [--execute]` | One-time move of the file to the board (plan module `local-backlog-migrate`): link each unlinked item to the ticket that carries `localBacklog.ticketTags` (first tag required, the rest narrow; a Story with child Tasks counts once, by its root); create a ticket for the rest (`capture.typeByTag`, `migrateTags`, state from the item's status, `done` honours `qaSignOff`; blocked when the description is shorter than `minDescriptionLength`, or when the type is in `workItems.requireParent` and `parentRule` is `refuse` — a warning in the evidence with `warn`); propose file-ahead state moves. Board-ahead drift is reported only. Writes `ado:` links for created tickets only with `--execute`; links to tickets found by tag also need `links` (or `all`) in `--approve`. Reads at most 5000 tickets, newest first (warning when capped); re-runs skip linked items. JSON: `{path, items, alreadyLinked, matched, ambiguous, blocked, boardAhead, plan, execution, links}` | **only with --execute + --approve**; links to found tickets need `--approve links` or `all` |
 | `item find --text "..."` | Open tickets ranked by word overlap with the text (`capture.findLimit`, `capture.findMinSimilarity`); judge by meaning | no |
-| `item find --parent N [--text "..."]` | Only the open children of N: all of them by id, or ranked by the text | no |
+| `item find --parent N [--wi-type T] [--text "..."]` | Only the open children of N (one type with `--wi-type`): all of them by id, or ranked by the text. N must exist (exit 1 if not); a closed N gives a warning | no |
 | `item add --title ".." [--description ..] [--tag t \| --wi-type T] [--related 1,2] [--parent N] [--force]` | Plan module `backlog-add`: `create_work_item` (type from `capture.typeByTag` / `defaultType`, `capture.tags`, `iterationPath`, `areaPath`, `related` relations). Refused when an open ticket has a similar title, unless `--force`. The parent checks of `workItems.requireParent` / `hierarchy` / `parentRule` apply; a Removed parent is refused, a finished one warns. A refusal is a "Stopped" report (exit 1, `refused` in JSON) | **only with --execute + --approve** |
 | `item add --extend N --title ".." [--description ..] [--related 1,2]` | Plan module `backlog-add`: dated comment on #N + `related` links; no new ticket. `--parent` with `--extend` is a usage error (move a ticket with `item parent`) | **only with --execute + --approve** |
 | `item done --id N [--note ".."]` | Plan module `backlog-done`: outcome comment + completion state (`qaSignOff`). Refused for a finished or removed ticket | **only with --execute + --approve** |

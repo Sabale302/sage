@@ -315,8 +315,10 @@ function renderItem(r) {
   const L = [];
   if (r.command === 'find') {
     const under = r.parentId ? ` under #${r.parentId}` : '';
-    L.push(r.text ? `## Open tickets${under} like "${r.text}"` : `## Open children of #${r.parentId}`, '');
-    if (!r.candidates.length) L.push(r.text ? `No open ticket${under} shares enough words with this text. Judge by meaning before you add a new one.` : `#${r.parentId} has no open children.`);
+    const kind = r.wiType ? `${r.wiType} ` : '';
+    L.push(r.text ? `## Open ${kind}tickets${under} like "${r.text}"` : `## Open ${kind}children of #${r.parentId}`, '');
+    for (const w of r.warnings || []) L.push(`**Heads up:** ${w}`, '');
+    if (!r.candidates.length) L.push(r.text ? `No open ${kind}ticket${under} shares enough words with this text. Judge by meaning before you add a new one.` : `#${r.parentId} has no open ${kind}children.`);
     for (const c of r.candidates) L.push(`- #${c.id} ${c.type} — ${c.title} (${c.state}${c.similarity == null ? '' : `, ${Math.round(c.similarity * 100)}% word overlap`})`);
     return L.join('\n') + '\n';
   }

@@ -5,6 +5,15 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-05
+
+### Fixed
+- **`--repo` without a config of its own falls back to the cwd config.** In 1.7.0 it dropped to the skill default, so a worktree (no untracked `.sage/`) used the wrong project or none. A `--repo` config now also wins over `$SAGE_CONFIG` (`scripts/lib/config.js`, `scripts/sage.js`, tests).
+- **With `--repo`, execution logs go to `<repo>/.sage/logs`**, next to the config they came from (`scripts/sage.js`).
+- **`sage item find --parent N` stops when N does not exist** (exit 1) and warns when N is closed. Before, a typo read as "no open children" and start-work proposed a duplicate User Story (`scripts/sage.js`, `scripts/lib/capture.js`, tests).
+- **`sage item find --wi-type T`** keeps one type, so start-work step 1a lists only the User Stories, never a Task or Bug as a parent (`scripts/sage.js`, `scripts/lib/capture.js`, `workflows/start-work.md`, tests).
+- Help text, `README.md` and `references/engine-contract.md` give the full config lookup order and one description per `item find` form.
+
 ## [1.7.0] — 2026-12-05
 
 ### Added
