@@ -8,7 +8,7 @@ versioning: [SemVer](https://semver.org/).
 ## [1.5.6] — 2026-12-05
 
 ### Added
-- **`/sage doctor` shortcut:** a new `commands/sage-doctor.md` runs `sage doctor` and explains each WARN or FAIL with one next step. Before, `doctor` was not a shortcut, so the install guide gave the long `node …/sage.js doctor` command. The packaged `INSTALL.md` now says `/sage doctor` A new test checks that `SKILL.md` lists every `commands/sage-<name>.md` as a shortcut (`commands/sage-doctor.md`, `SKILL.md`, `README.md`, `scripts/package.js`, `tests/package.test.js`).
+- **`/sage doctor` shortcut:** a new `commands/sage-doctor.md` runs `sage doctor` and explains each WARN or FAIL with one next step. Before, `doctor` was not a shortcut, so the install guide gave the long `node …/sage.js doctor` command. The packaged `INSTALL.md` now says `/sage doctor`. A new test checks that `SKILL.md` lists every `commands/sage-<name>.md` as a shortcut (`commands/sage-doctor.md`, `SKILL.md`, `README.md`, `scripts/package.js`, `tests/package.test.js`).
 
 ## [1.5.5] — 2026-12-05
 
