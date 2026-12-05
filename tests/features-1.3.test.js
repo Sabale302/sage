@@ -104,7 +104,69 @@ test('cli: wiki-pages needs pageMap; works with one', { skip: !hasGit }, () => {
   const r = sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main', '--format', 'json'], dir);
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.pages, [{ page: '/Frontend', files: ['web/a.js'], file: '.wiki/Frontend.md' }]);
+  assert.deepEqual(out.pages, [{ page: '/Frontend', files: ['web/a.js'], file: '.wiki/Frontend.md', exists: false }]);
+  const txt = sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main'], dir);
+  assert.match(txt.stdout, /NEW PAGE: start from sage wiki-template --page "\/Frontend"/);
+  fs.mkdirSync(path.join(dir, '.wiki'));
+  fs.writeFileSync(path.join(dir, '.wiki', 'Frontend.md'), '# Frontend\n');
+  const again = JSON.parse(sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main', '--format', 'json'], dir).stdout);
+  assert.equal(again.pages[0].exists, true);
+});
+
+test('wiki page template: placeholders, name problems, .order', () => {
+  const tpl = '# {title}\n> Page {page}. Cost $1 and $& stay as typed.\n## Overview';
+  assert.equal(WP.renderPageTemplate(tpl, '/Features/Billing/Refunds'), '# Refunds\n> Page /Features/Billing/Refunds. Cost $1 and $& stay as typed.\n## Overview\n');
+  assert.deepEqual(WP.pageNameProblems('/Features/Billing/Refunds'), []);
+  assert.match(WP.pageNameProblems('/Features/Re-funds: v2')[0], /"Re-funds: v2" contains ":", "-"/);
+  assert.throws(() => WP.newPagePlan('Features/X', { template: tpl }), /must start with "\/"/);
+
+  const noClone = WP.newPagePlan('/Setup', { template: tpl });
+  assert.equal(noClone.file, null);
+  assert.equal(noClone.content.startsWith('# Setup\n'), true);
+
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sage-wt-'));
+  fs.mkdirSync(path.join(dir, '.wiki', 'Features', 'Billing'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.wiki', 'Features', 'Billing', '.order'), 'Invoices\r\n');
+  const plan = WP.newPagePlan('/Features/Billing/WMC Refunds', { template: tpl, localPath: '.wiki', repoPath: dir });
+  assert.equal(plan.file, '.wiki/Features/Billing/WMC-Refunds.md');
+  assert.equal(plan.exists, false);
+  assert.deepEqual(plan.order, { file: '.wiki/Features/Billing/.order', name: 'WMC-Refunds', listed: false });
+  fs.writeFileSync(path.join(dir, '.wiki', 'Features', 'Billing', 'Invoices.md'), '# Invoices\n');
+  const existing = WP.newPagePlan('/Features/Billing/Invoices', { template: tpl, localPath: '.wiki', repoPath: dir });
+  assert.equal(existing.exists, true);
+  assert.equal(existing.order.listed, true);
+  assert.match(existing.warnings.join('\n'), /already exists: edit the page/);
+});
+
+test('config: wiki.pageTemplate must be text or null', () => {
+  const base = H.ctx();
+  const withTpl = (v) => validate(deepMerge(base.config, { azureDevOps: { wiki: { pageTemplate: v } } }), base.policies).errors;
+  assert.deepEqual(withTpl('# {title}\n'), []);
+  assert.deepEqual(withTpl(null), []);
+  assert.match(withTpl(42).join('\n'), /pageTemplate must be markdown text/);
+  assert.match(withTpl('  ').join('\n'), /pageTemplate must be markdown text/);
+});
+
+test('cli: wiki-template needs --page and pageTemplate; prints file, .order and content', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sage-wtc-'));
+  const noTpl = sage(['wiki-template', '--config', H.CONFIG, '--repo', dir, '--page', '/X'], dir);
+  assert.equal(noTpl.status, 1);
+  assert.match(noTpl.stderr, /pageTemplate/);
+  const cfgText = fs.readFileSync(H.CONFIG, 'utf8').replace(/^ {2}wiki:\s*$/m,
+    '  wiki:\n    localPath: .wiki\n    pageTemplate: |\n      # {title}\n      > One-line summary.\n      ## Overview\n      ## Related pages');
+  fs.writeFileSync(path.join(dir, 'cfg.yaml'), cfgText);
+  const noPage = sage(['wiki-template', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir], dir);
+  assert.equal(noPage.status, 1);
+  assert.match(noPage.stderr, /--page/);
+  const r = sage(['wiki-template', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--page', '/Features/Billing/Refunds', '--format', 'json'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.content, '# Refunds\n> One-line summary.\n## Overview\n## Related pages\n');
+  assert.equal(out.file, '.wiki/Features/Billing/Refunds.md');
+  assert.deepEqual(out.order, { file: '.wiki/Features/Billing/.order', name: 'Refunds', listed: false });
+  const txt = sage(['wiki-template', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--page', '/Features/Billing/Refunds'], dir);
+  assert.match(txt.stdout, /add the line "Refunds"/);
+  assert.match(txt.stdout, /^# Refunds$/m);
 });
 
 // ---------------------------------------------------------------- local backlog

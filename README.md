@@ -29,6 +29,7 @@ SAGE is read-only by default and never writes without your explicit approval.
 | Extra | Turn it on with | What you get |
 |---|---|---|
 | Exact wiki pages | `azureDevOps.wiki.pageMap` (+ `ignore`, `branch`) | `sage wiki-pages` lists exactly which wiki pages document the files your branch changed; wiki sync edits only those |
+| New-page template | `azureDevOps.wiki.pageTemplate` (markdown, `{title}`, `{page}`) | A new wiki page starts with your team's standard sections; `sage wiki-template --page "/Area/Page"` prints it with the file and `.order` line |
 | Your own wiki skill | `azureDevOps.wiki.delegateSkill: "/wiki"` | `/sage wiki` hands over to the project's own wiki skill instead |
 | Definition of Done | `quality.definitionOfDone: docs/definition-of-done.md` | Before a ticket is closed, SAGE checks the evidence against your checklist |
 | Given / When / Then | `quality.acceptanceCriteriaFormat: gherkin` | Backlog checks and new tickets use "Given …, when …, then …" acceptance criteria |

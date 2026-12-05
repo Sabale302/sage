@@ -67,6 +67,9 @@ Commands:
         --local-id <id>          Also link the ticket to this item in the local backlog file (localBacklog.path)
   wiki-pages [--base <ref>] [--format json]
                                  Wiki pages affected by this branch's changes (needs azureDevOps.wiki.pageMap)
+  wiki-template --page "/Area/Page" [--format json]
+                                 Seed a NEW wiki page from azureDevOps.wiki.pageTemplate; prints the file and
+                                 the .order line to add (read-only: writes nothing)
   local-backlog [--format json]  Compare the local backlog file with Azure DevOps tickets (needs localBacklog.path)
   local-backlog --sync [--local-id <id>] [--plan-out <file>] [--approve A-001|all] [--execute]
                                  Move linked tickets forward to match the file's status (in-progress, done,
@@ -345,11 +348,32 @@ function cmdWikiPages(flags) {
   } catch (e) {
     throw new UsageError(e.message);
   }
+  const fileOf = (page) => {
+    if (!wiki.localPath) return { file: null, exists: null };
+    const file = wikiPages.pageToFile(page, wiki.localPath);
+    return { file: file.replace(/\\/g, '/'), exists: fs.existsSync(path.resolve(repoPath, file)) };
+  };
   const text = flags.format === 'json'
     ? JSON.stringify({ base: changed.base, mergeBase: changed.mergeBase, ...result,
-      pages: result.pages.map((p) => ({ ...p, file: wiki.localPath ? wikiPages.pageToFile(p.page, wiki.localPath).replace(/\\/g, '/') : null })) }, null, 2) + '\n'
-    : wikiPages.renderPages(result, { base: changed.base, localPath: wiki.localPath });
+      pages: result.pages.map((p) => ({ ...p, ...fileOf(p.page) })) }, null, 2) + '\n'
+    : wikiPages.renderPages(result, { base: changed.base, localPath: wiki.localPath, repoPath });
   emit(flags, text);
+  return 0;
+}
+
+function cmdWikiTemplate(flags) {
+  const { config } = loadCfg(flags);
+  const wiki = config.azureDevOps.wiki || {};
+  if (!flags.page || flags.page === true) throw new UsageError('wiki-template needs --page "/Area/Page name"');
+  if (!wiki.pageTemplate) throw new UsageError('wiki-template needs azureDevOps.wiki.pageTemplate in the config (markdown; {title} and {page} are filled in)');
+  const repoPath = repoPathOf(flags, config);
+  let plan;
+  try {
+    plan = wikiPages.newPagePlan(flags.page, { template: wiki.pageTemplate, localPath: wiki.localPath, repoPath });
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  emit(flags, flags.format === 'json' ? JSON.stringify(plan, null, 2) + '\n' : wikiPages.renderNewPage(plan));
   return 0;
 }
 
@@ -468,6 +492,7 @@ async function main(argv) {
     if (command === 'run-pipeline') return await cmdRunPipeline(flags);
     if (command === 'start') return await cmdStart(flags);
     if (command === 'wiki-pages') return cmdWikiPages(flags);
+    if (command === 'wiki-template') return cmdWikiTemplate(flags);
     if (command === 'local-backlog') return await cmdLocalBacklog(flags);
     if (command === 'remind') return await cmdRemind(flags);
     if (command === 'hooks') return cmdHooks(flags, args._[1]);

@@ -80,6 +80,61 @@ function pageToFile(pagePath, localPath = '.') {
   return path.join(localPath, ...segs);
 }
 
+/** Fill a new-page template (azureDevOps.wiki.pageTemplate): {title} = last part of the page path, {page} = the full path. */
+function renderPageTemplate(template, pagePath) {
+  const page = String(pagePath).trim();
+  const title = page.split('/').filter(Boolean).pop() || '';
+  const text = String(template).replace(/\{title\}/g, () => title).replace(/\{page\}/g, () => page);
+  return text.endsWith('\n') ? text : `${text}\n`;
+}
+
+/** Characters that Azure DevOps encodes in git-wiki file names ("-" becomes %2D), so pageToFile() cannot map them. */
+const ENCODED_NAME_CHARS = [':', '<', '>', '*', '?', '|', '-', '"', '#'];
+
+/** Problems with the page names in a path, as short messages (empty = fine). */
+function pageNameProblems(pagePath) {
+  const problems = [];
+  for (const seg of String(pagePath).split('/').filter(Boolean)) {
+    const bad = ENCODED_NAME_CHARS.filter((c) => seg.includes(c));
+    if (bad.length) problems.push(`page name "${seg}" contains ${bad.map((c) => `"${c}"`).join(', ')}: the wiki encodes these in file names; use a plain name`);
+  }
+  return problems;
+}
+
+/**
+ * Everything needed to add a new page to a local git-wiki clone (read-only: nothing is written).
+ * @returns {{page, title, file, exists, order: {file, name, listed}, content, warnings}}
+ */
+function newPagePlan(pagePath, { template, localPath = null, repoPath = '.' } = {}) {
+  const page = String(pagePath).trim();
+  if (!page.startsWith('/') || !page.split('/').filter(Boolean).length) throw new Error(`not a wiki page path (must start with "/"): ${pagePath}`);
+  const warnings = pageNameProblems(page);
+  const out = { page, title: page.split('/').filter(Boolean).pop(), file: null, exists: null, order: null, content: renderPageTemplate(template, page), warnings };
+  if (!localPath) return out;
+  // Paths are shown relative to the repo (as in wiki-pages) and checked against the repo root.
+  const file = pageToFile(page, localPath);
+  const orderFile = path.join(path.dirname(file), '.order');
+  const name = path.basename(file, '.md');
+  const orderAbs = path.resolve(repoPath, orderFile);
+  const listed = fs.existsSync(orderAbs) ? fs.readFileSync(orderAbs, 'utf8').split(/\r?\n/).map((s) => s.trim()).includes(name) : false;
+  out.file = file.replace(/\\/g, '/');
+  out.exists = fs.existsSync(path.resolve(repoPath, file));
+  out.order = { file: orderFile.replace(/\\/g, '/'), name, listed };
+  if (out.exists) warnings.push(`${out.file} already exists: edit the page, do not seed it again`);
+  return out;
+}
+
+function renderNewPage(plan) {
+  const out = [];
+  for (const w of plan.warnings) out.push(`WARNING: ${w}`);
+  if (plan.file) {
+    out.push(`File:   ${plan.file}${plan.exists ? '  (exists)' : '  (new)'}`);
+    out.push(`.order: ${plan.order.file} — ${plan.order.listed ? `already lists "${plan.order.name}"` : `add the line "${plan.order.name}"`}`);
+  }
+  out.push('', '----- page content (fill the sections from the code) -----', plan.content.replace(/\n$/, ''));
+  return out.join('\n') + '\n';
+}
+
 /**
  * Files changed on this branch: committed since the merge-base with `base`, plus uncommitted and untracked ones.
  * @returns {{base: string, mergeBase: string, files: string[]}}
@@ -97,10 +152,12 @@ function changedFiles(repoPath = '.', base = null) {
   return { base: ref, mergeBase, files: [...files].sort() };
 }
 
-function renderPages(result, { base, localPath } = {}) {
+function renderPages(result, { base, localPath, repoPath = '.' } = {}) {
   const out = [];
   for (const { page, files } of result.pages) {
-    out.push(localPath ? `${page}    (${pageToFile(page, localPath).replace(/\\/g, '/')})` : page);
+    const file = localPath ? pageToFile(page, localPath) : null;
+    const isNew = file && !fs.existsSync(path.resolve(repoPath, file)) ? `  NEW PAGE: start from sage wiki-template --page "${page}"` : '';
+    out.push(file ? `${page}    (${file.replace(/\\/g, '/')})${isNew}` : page);
     for (const f of files) out.push(`    ${f}`);
   }
   if (result.unmapped.length) {
@@ -111,4 +168,4 @@ function renderPages(result, { base, localPath } = {}) {
   return out.join('\n') + '\n';
 }
 
-module.exports = { normalizePageMap, loadPageMap, mapFiles, pageToFile, changedFiles, renderPages };
+module.exports = { normalizePageMap, loadPageMap, mapFiles, pageToFile, changedFiles, renderPages, renderPageTemplate, pageNameProblems, newPagePlan, renderNewPage };

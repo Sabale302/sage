@@ -115,6 +115,7 @@ Then help the user fill `.sage/config.yaml` (`azureDevOps.organization` = `https
 | "raise a PR", "ship it", "commit and raise PR", "open a pull request for this branch" | `workflows/ship.md` (code review first) | git + `az repos pr create` (no engine command) |
 | "PR merged", "finish the task", "remove the worktree and branch", "clean up after merge" | `workflows/finish-work.md` | git + `sync` (board) + `wiki` |
 | "which wiki pages does my change touch" | `workflows/wiki-sync.md` (page-map path) | `wiki-pages` |
+| "add a wiki page for <feature>", "new wiki page" | `workflows/wiki-sync.md` (New page) | `wiki-template` |
 | "is my local backlog in step with the board" | read-only comparison; fixes go through `start --local-id` or `comment` | `local-backlog` |
 | "sync backlog status to the board", "I marked b-… done" | file → board only: preview, show the plan, then `--approve <ids> --execute` after the user's OK | `local-backlog --sync [--local-id <id>]` |
 | "what should I remember", "anything open for me" | read-only reminders | `remind` |

@@ -16,7 +16,8 @@ const DEFAULT_CONFIG = {
     apiVersion: '7.1',
     // pageMap: repo-relative JSON {"<path prefix>": ["/Wiki/Page"]}; ignore: regexes of changed files to skip;
     // branch: the wiki's git branch (git-wiki path); delegateSkill: a project skill that owns wiki sync (e.g. "/wiki").
-    wiki: { name: null, type: 'project', localPath: null, rootPath: '/', maxPages: 60, pageMap: null, ignore: [], branch: null, delegateSkill: null },
+    // pageTemplate: markdown skeleton for a NEW page ({title} = last part of the page path, {page} = full path).
+    wiki: { name: null, type: 'project', localPath: null, rootPath: '/', maxPages: 60, pageMap: null, ignore: [], branch: null, delegateSkill: null, pageTemplate: null },
     // Azure Pipelines (CI). definitions: names or ids to include ([] = all); lookbackDays null = git.lookbackDays.
     pipelines: { enabled: true, definitions: [], lookbackDays: null, maxRuns: 200, maxTimelines: 10, maxDefinitions: 100 },
   },
@@ -246,6 +247,9 @@ function validate(config, policies) {
   };
   const wiki = ado.wiki || {};
   regexList('azureDevOps.wiki.ignore', wiki.ignore);
+  if (wiki.pageTemplate !== null && wiki.pageTemplate !== undefined && (typeof wiki.pageTemplate !== 'string' || !wiki.pageTemplate.trim())) {
+    errors.push('azureDevOps.wiki.pageTemplate must be markdown text (use a YAML block "|") or null');
+  }
   const pl = ado.pipelines || {};
   if (pl.definitions !== undefined && pl.definitions !== null && !Array.isArray(pl.definitions)) {
     errors.push('azureDevOps.pipelines.definitions must be a list of pipeline names or ids ([] = all)');

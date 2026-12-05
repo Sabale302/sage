@@ -14,7 +14,8 @@ against code facts, and apply approved, minimal page updates.
 - Optional: `wiki.pageMap` (repo-relative JSON `{ "<path prefix>": ["/Page"] }`, read by
   `scripts/lib/wiki-pages.js` / `sage wiki-pages`), `wiki.ignore` (regexes of changed files to skip),
   `wiki.branch` (the git-wiki branch the team publishes from), `wiki.delegateSkill` (a project skill that
-  owns wiki sync — SAGE hands over to it).
+  owns wiki sync — SAGE hands over to it), `wiki.pageTemplate` (markdown skeleton for a new page, `{title}`
+  and `{page}` filled in; `sage wiki-template --page <path>` prints it with the file and `.order` line).
 - `repoScan` facts: env vars read by code, HTTP routes, npm scripts, make targets, docs files.
 - Recent commits/files (for "code changed, docs didn't").
 - `collect --no-wiki` skips wiki collection.

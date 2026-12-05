@@ -26,9 +26,12 @@ The page map is a repo-relative JSON file `{ "<path prefix>": ["/Wiki/Page", ...
    ```bash
    sage wiki-pages [--base <ref>] --format json
    ```
-   Returns `{ pages: [{ page, files }], unmapped, ignored }` for every file changed on this branch (committed
-   since the merge-base, plus uncommitted and untracked). Edit **only** these pages. For `unmapped` files,
-   read the wiki to pick the right page (or say none applies) and suggest a page-map line to the user.
+   Returns `{ pages: [{ page, files, file, exists }], unmapped, ignored }` for every file changed on this
+   branch (committed since the merge-base, plus uncommitted and untracked). `exists: false` means the page
+   is not in the local clone yet: create it as a **new page** (below). Edit **only** these pages. For
+   `unmapped` files, read the wiki to pick the right page (or say none applies) and suggest a page-map line
+   to the user. A new module, route or component folder usually needs a new or extended page plus a page-map
+   line in the same change.
 2. **What to change?** For each page, read the page and the changed files' diffs. Update **only what became
    untrue or is now missing**: endpoints, statuses / states, entities and fields, routes, business rules,
    tests, and gotchas. Same headings, order and tone; no rewrites of untouched sections; every new statement
@@ -36,6 +39,34 @@ The page map is a repo-relative JSON file `{ "<path prefix>": ["/Wiki/Page", ...
    after that branch is merged.
 3. **Show** a diff per page with a one-line summary, then write it through the REST path (steps 4–6) or the
    git-wiki path below.
+
+## New page
+
+Use this for a page that does not exist yet (`exists: false` above, or the user asks for a page about a new
+feature, e.g. `/sage wiki new /Features/Billing/Refunds`).
+
+1. When `azureDevOps.wiki.pageTemplate` is set, seed the page from it:
+   ```bash
+   sage wiki-template --page "/Area/Page name" [--format json]
+   ```
+   It prints the page content (`{title}` and `{page}` filled in), the file in the local clone, whether it
+   already exists, and the `.order` file and line to add. It writes nothing. Keep every heading of the
+   template, fill each section from the code, and leave a section empty (or "None yet") rather than invent
+   content. If the file already exists, edit it instead. Without `pageTemplate`, write only the drafted content.
+2. **Page names:** do not use `-`, `:`, `#`, `?`, `|`, `*`, `<`, `>` or `"` in a page name. Azure DevOps
+   encodes them in the file name (a `-` is the encoding of a space). `wiki-template` warns about them.
+3. Add the page's name to the `.order` file of its folder, and add a row or link to it on the parent page
+   when the parent lists its child pages.
+4. REST path: the drafted page is one `update_wiki` action **without** an `eTag` (a 404 on read means "create").
+
+## Writing rules (all paths)
+
+- Every statement comes from code you read. Cite repo paths as inline code (`` `src/billing/refunds.ts` ``),
+  never as relative links: the wiki is not the code repository.
+- Links between pages are wiki-absolute, with spaces as `-`: `[Refunds](/Features/Billing/Refunds)`.
+- If a page lists a gotcha that the change fixed, delete it.
+- Project-specific rules (which extra pages a kind of change touches, area tables, status lines) live in the
+  project's own rules or docs. Read them when the repo has them.
 
 ## Steps
 
@@ -83,14 +114,19 @@ The page map is a repo-relative JSON file `{ "<path prefix>": ["/Wiki/Page", ...
 ## Git-wiki path (`wiki.localPath`)
 
 Page `/Area/My Page` is the file `<localPath>/Area/My-Page.md` (spaces become `-`; `wiki-pages` prints it).
+A page with child pages has both `X.md` and a folder `X/`.
 
+0. **No clone yet?** Clone the wiki repository into `wiki.localPath` (keep that folder in `.gitignore`):
+   `git clone <organization>/<project>/_git/<wiki.name> <localPath>`. On HTTP 401, use an Entra token
+   for one command: `git -c http.extraHeader="Authorization: Bearer $(az account get-access-token --resource
+   499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)" <clone | pull | push ...>`.
 1. Update the clone first:
    - `wiki.branch` set → `git -C <localPath> checkout <wiki.branch>` then `git -C <localPath> pull --rebase`.
      The team publishes straight from this branch; work on it, do not create another.
    - not set → `git -C <localPath> pull --ff-only`, then create a branch `sage/wiki-<date>-<topic>`.
-2. Edit the `.md` files (same minimal-diff rules). A **new** page also needs its name added to the `.order`
-   file of its folder (one name per line, without `.md`), or it will not show up in the wiki menu.
-   Show `git diff`.
+2. Edit the `.md` files (same minimal-diff rules). A **new** page starts from `sage wiki-template` (see
+   "New page") and also needs its name added to the `.order` file of its folder (one name per line, without
+   `.md`), or it will not show up in the wiki menu. Show `git diff`.
 3. After approval: commit by explicit path with `docs(<area>): <what> (<ticket>, <branch>)`, e.g.
    `docs(billing): document refund endpoint (AB#123, dev/feat/123-refunds)`. Push (or open a PR) only with
    a further, explicit approval. Never force-push; if the push is rejected, `pull --rebase` and show the
