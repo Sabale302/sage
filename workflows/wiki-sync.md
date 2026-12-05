@@ -26,9 +26,13 @@ The page map is a repo-relative JSON file `{ "<path prefix>": ["/Wiki/Page", ...
    ```bash
    sage wiki-pages [--base <ref>] --format json
    ```
-   Returns `{ pages: [{ page, files, file, exists }], unmapped, ignored }` for every file changed on this
-   branch (committed since the merge-base, plus uncommitted and untracked). `exists: false` means the page
-   is not in the local clone yet: create it as a **new page** (below). Edit **only** these pages. For
+   Run `git fetch origin` first. Without `--base`, SAGE compares with `origin/<default>` when it exists,
+   so a stale remote ref gives the wrong pages.
+   Returns `{ wikiClone, pages: [{ page, files, file, exists }], unmapped, ignored }` for every file changed
+   on this branch (committed since the merge-base, plus uncommitted and untracked). `exists: false` means the
+   page is not in the local clone yet: create it as a **new page** (below). `exists: null` with
+   `wikiClone.found: false` means the clone folder is missing (for example in a worktree): page existence is
+   unknown, so clone the wiki or run in the main checkout before you decide a page is new. Edit **only** these pages. For
    `unmapped` files, read the wiki to pick the right page (or say none applies) and suggest a page-map line
    to the user. A new module, route or component folder usually needs a new or extended page plus a page-map
    line in the same change.
@@ -49,6 +53,8 @@ feature, e.g. `/sage wiki new /Features/Billing/Refunds`).
    ```bash
    sage wiki-template --page "/Area/Page name" [--format json]
    ```
+   In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` before the command. Without it, Git Bash turns
+   `"/Area/Page"` into a Windows path (`C:/Program Files/Git/Area/Page`), and `wiki-template` stops.
    It prints the page content (`{title}` and `{page}` filled in), the file in the local clone, whether it
    already exists, and the `.order` file and line to add. It writes nothing. Keep every heading of the
    template, fill each section from the code, and leave a section empty (or "None yet") rather than invent

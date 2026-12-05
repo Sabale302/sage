@@ -99,6 +99,8 @@ const DEFAULT_CONFIG = {
     // Used by `local-backlog --sync` (file → board). Dropped wins over done.
     inProgressStatuses: ['in-progress', 'active', 'doing'],
     droppedStatuses: ['dropped'],
+    // Optional command that marks a local item done (e.g. "/backlog done {id}"); finish offers it instead of editing the file.
+    doneCommand: null,
   },
   // Optional folders of work notes (markdown) whose outcome sections feed the closing comment on a ticket.
   notes: { dirs: [], maxFiles: 500 },
@@ -272,6 +274,9 @@ function validate(config, policies) {
     }
   }
   if (lb.linkLabel && !/^[\w -]+$/.test(lb.linkLabel)) errors.push('localBacklog.linkLabel may only contain letters, digits, spaces, "_" and "-"');
+  if (lb.doneCommand != null && (typeof lb.doneCommand !== 'string' || !lb.doneCommand.trim())) {
+    errors.push('localBacklog.doneCommand must be a command text (e.g. "/backlog done {id}") or null');
+  }
   const notes = config.notes || {};
   if (notes.dirs && !Array.isArray(notes.dirs)) errors.push('notes.dirs must be a list of folders');
   return {

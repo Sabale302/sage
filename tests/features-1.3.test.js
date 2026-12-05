@@ -87,6 +87,21 @@ test('wiki-pages: changedFiles = committed since merge-base + untracked', { skip
   assert.throws(() => WP.changedFiles(dir, 'no-such-branch'), /merge-base/);
 });
 
+test('wiki page map: without --base, compares with origin/<default> when it exists', { skip: !hasGit }, () => {
+  const { dir, git } = tempRepo();
+  git('checkout', '-q', '-b', 'feat');
+  fs.writeFileSync(path.join(dir, 'remote-only.txt'), 'merged elsewhere\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'feat: on the remote default branch');
+  // origin/main is ahead of the stale local main: it already has remote-only.txt.
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  fs.writeFileSync(path.join(dir, 'mine.txt'), 'my change\n');
+  const r = WP.changedFiles(dir);
+  assert.equal(r.base, 'origin/main');
+  assert.deepEqual(r.files, ['mine.txt']);
+  assert.equal(WP.changedFiles(dir, 'main').files.includes('remote-only.txt'), true);
+});
+
 test('cli: wiki-pages needs pageMap; works with one', { skip: !hasGit }, () => {
   const { dir, git } = tempRepo();
   const noMap = sage(['wiki-pages', '--config', H.CONFIG, '--repo', dir], dir);
@@ -101,13 +116,23 @@ test('cli: wiki-pages needs pageMap; works with one', { skip: !hasGit }, () => {
   git('checkout', '-q', '-b', 'feat');
   fs.mkdirSync(path.join(dir, 'web'));
   fs.writeFileSync(path.join(dir, 'web', 'a.js'), '1\n');
+  // No clone folder (e.g. a worktree): existence is unknown, never "NEW PAGE".
   const r = sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main', '--format', 'json'], dir);
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.pages, [{ page: '/Frontend', files: ['web/a.js'], file: '.wiki/Frontend.md', exists: false }]);
+  assert.deepEqual(out.wikiClone, { path: '.wiki', found: false });
+  assert.deepEqual(out.pages, [{ page: '/Frontend', files: ['web/a.js'], file: '.wiki/Frontend.md', exists: null }]);
+  const noClone = sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main'], dir);
+  assert.match(noClone.stdout, /wiki clone \.wiki not found: page existence unknown/);
+  assert.doesNotMatch(noClone.stdout, /NEW PAGE/);
+  // Empty clone folder: the page is new.
+  fs.mkdirSync(path.join(dir, '.wiki'));
+  const empty = JSON.parse(sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main', '--format', 'json'], dir).stdout);
+  assert.equal(empty.pages[0].exists, false);
+  assert.deepEqual(empty.wikiClone, { path: '.wiki', found: true });
   const txt = sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main'], dir);
   assert.match(txt.stdout, /NEW PAGE: start from sage wiki-template --page "\/Frontend"/);
-  fs.mkdirSync(path.join(dir, '.wiki'));
+  assert.doesNotMatch(txt.stdout, /not found/);
   fs.writeFileSync(path.join(dir, '.wiki', 'Frontend.md'), '# Frontend\n');
   const again = JSON.parse(sage(['wiki-pages', '--config', path.join(dir, 'cfg.yaml'), '--repo', dir, '--base', 'main', '--format', 'json'], dir).stdout);
   assert.equal(again.pages[0].exists, true);
@@ -119,6 +144,15 @@ test('wiki page template: placeholders, name problems, .order', () => {
   assert.deepEqual(WP.pageNameProblems('/Features/Billing/Refunds'), []);
   assert.match(WP.pageNameProblems('/Features/Re-funds: v2')[0], /"Re-funds: v2" contains ":", "-"/);
   assert.throws(() => WP.newPagePlan('Features/X', { template: tpl }), /must start with "\/"/);
+  assert.throws(() => WP.newPagePlan('C:/Program Files/Git/Features/X', { template: tpl }), /MSYS_NO_PATHCONV=1/);
+  assert.throws(() => WP.newPagePlan('C:\\Program Files\\Git\\Features\\X', { template: tpl }), /Git Bash/);
+
+  const missing = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sage-nc-'));
+  const unknown = WP.newPagePlan('/Features/X', { template: tpl, localPath: '.wiki', repoPath: missing });
+  assert.equal(unknown.file, '.wiki/Features/X.md');
+  assert.equal(unknown.exists, null);
+  assert.match(unknown.warnings.join('\n'), /wiki clone \.wiki not found/);
+  assert.match(WP.renderNewPage(unknown), /\(unknown: no wiki clone\)/);
 
   const noClone = WP.newPagePlan('/Setup', { template: tpl });
   assert.equal(noClone.file, null);
@@ -145,6 +179,15 @@ test('config: wiki.pageTemplate must be text or null', () => {
   assert.deepEqual(withTpl(null), []);
   assert.match(withTpl(42).join('\n'), /pageTemplate must be markdown text/);
   assert.match(withTpl('  ').join('\n'), /pageTemplate must be markdown text/);
+});
+
+test('config: localBacklog.doneCommand must be command text or null', () => {
+  const base = H.ctx();
+  const withCmd = (v) => validate(deepMerge(base.config, { localBacklog: { doneCommand: v } }), base.policies).errors;
+  assert.deepEqual(withCmd('/backlog done {id}'), []);
+  assert.deepEqual(withCmd(null), []);
+  assert.match(withCmd(42).join('\n'), /doneCommand must be a command text/);
+  assert.match(withCmd('  ').join('\n'), /doneCommand must be a command text/);
 });
 
 test('cli: wiki-template needs --page and pageTemplate; prints file, .order and content', () => {

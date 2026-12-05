@@ -165,6 +165,7 @@ localBacklog:
   # `sage local-backlog --sync` moves linked tickets forward to match these (file → board only):
   inProgressStatuses: [in-progress, active, doing]   # ticket Proposed → the "started" state
   droppedStatuses: [dropped]                         # → Removed (blocked while policies protect Removed)
+  doneCommand: null               # e.g. "/backlog done {id}": /sage finish offers it instead of editing the file
 
 # Optional folders of work notes (markdown). A note that mentions a ticket (AB#123 or its local id) and has an
 # "Outcome" / "Result" / "Summary" section feeds the closing comment on that ticket.

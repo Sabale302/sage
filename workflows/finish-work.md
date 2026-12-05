@@ -1,15 +1,15 @@
 # Workflow: Finish Work (after the PR is merged)
 
 **Purpose:** Close the loop after a merge in one guided run: confirm the PR really merged, clean up the
-worktree and branches, bring the main checkout back to the latest default branch, move the ticket on the
-board, and update the wiki. The pair to `start-work.md` and `ship.md`.
+worktree and branches, bring the main checkout back to the latest default branch, update the wiki, and
+move the ticket on the board. The pair to `start-work.md` and `ship.md`.
 
 **Triggers:** "PR merged", "finish the task", "clean up after merge", "remove the worktree and branch",
 "delete merged branches", `/sage finish [PR id | URL]`.
 
 **Writes (all listed in one preview, done only after the user says yes):** `git worktree remove`, `git switch`
 + `git pull --ff-only` on the default branch, local branch delete, remote branch delete, and the board and
-wiki actions through the normal SAGE plan → approve → execute path.
+wiki actions through the normal SAGE plan → approve → execute path, or the team's `localBacklog.doneCommand`.
 
 ## 0. Find the PR (read-only)
 
@@ -42,7 +42,14 @@ files, and ask. Never delete the default branch or a branch that is not the PR's
 
 Run the approved steps in order and show each result.
 
-## 3. Move the ticket(s)
+## 3. Update the wiki
+
+Now the change is on the default branch, follow `wiki-sync.md` for the merged range
+(`<target>` before the merge `..<mergeSha>`); the PR description lists the pages under "Docs to update
+after merge". Approval as usual. Nothing to change → say so in one line. Do this before step 4, so a ticket
+or local backlog item is done only after its docs are.
+
+## 4. Move the ticket(s)
 
 ```bash
 sage sync --plan-out .sage/plans/finish.json
@@ -50,14 +57,10 @@ sage sync --plan-out .sage/plans/finish.json
 
 From that plan, show only the actions for this PR's tickets (merged PR → `workCompleted`, or done when
 `qaSignOff` is false). Dry-run, then `sage apply --plan .sage/plans/finish.json --approve <ids> --execute`
-after the user approves. If the team keeps a local backlog (`localBacklog.path`), mark the item done in the
-file and run `sage local-backlog --sync --local-id <id>` (same approval path).
-
-## 4. Update the wiki
-
-Now the change is on the default branch, follow `wiki-sync.md` for the merged range
-(`<target>` before the merge `..<mergeSha>`); the PR description lists the pages under "Docs to update
-after merge". Approval as usual. Nothing to change → say so in one line.
+after the user approves. If the team keeps a local backlog (`localBacklog.path`), mark the item done: when
+`localBacklog.doneCommand` is set (for example `/backlog done {id}`), offer that command with `{id}` filled
+in and do not edit the file yourself; else edit the status line in the file. Then run
+`sage local-backlog --sync --local-id <id>` (same approval path).
 
 ## 5. Repo's own post-merge steps
 
@@ -70,8 +73,8 @@ decision log or a changelog), offer them by name. Do not run steps the user has 
 Finished PR !887 (merged into main on 2026-12-04)
 - Worktree ../app-wt-1234 removed · now on main, pulled (3 new commits)
 - Branch alex/feat/1234-reset-password deleted locally (remote already gone)
-- Board: #1234 In Progress → Committed (QA signs off)
 - Wiki: /Auth/Password-reset updated
+- Board: #1234 In Progress → Committed (QA signs off)
 Next: /sage start
 ```
 

@@ -348,13 +348,15 @@ function cmdWikiPages(flags) {
   } catch (e) {
     throw new UsageError(e.message);
   }
+  const found = wikiPages.cloneFound(wiki.localPath, repoPath);
   const fileOf = (page) => {
     if (!wiki.localPath) return { file: null, exists: null };
     const file = wikiPages.pageToFile(page, wiki.localPath);
-    return { file: file.replace(/\\/g, '/'), exists: fs.existsSync(path.resolve(repoPath, file)) };
+    return { file: file.replace(/\\/g, '/'), exists: found ? fs.existsSync(path.resolve(repoPath, file)) : null };
   };
   const text = flags.format === 'json'
-    ? JSON.stringify({ base: changed.base, mergeBase: changed.mergeBase, ...result,
+    ? JSON.stringify({ base: changed.base, mergeBase: changed.mergeBase,
+      ...(wiki.localPath ? { wikiClone: { path: wiki.localPath, found } } : {}), ...result,
       pages: result.pages.map((p) => ({ ...p, ...fileOf(p.page) })) }, null, 2) + '\n'
     : wikiPages.renderPages(result, { base: changed.base, localPath: wiki.localPath, repoPath });
   emit(flags, text);

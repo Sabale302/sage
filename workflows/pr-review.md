@@ -18,9 +18,11 @@ reviewers, change the PR status, or push to the branch.
 
 ## 1. Observe (read-only)
 
-On Windows, set `PYTHONIOENCODING=utf-8` before the `az` calls (`export PYTHONIOENCODING=utf-8` in Git Bash,
-`$env:PYTHONIOENCODING='utf-8'` in PowerShell). Without it, `az` drops non-cp1252 characters (em dashes, arrows) from
-thread text, so the text you read back and dedupe against is wrong.
+On Windows, `az` can drop non-cp1252 characters (em dashes, arrows, emoji) from thread text, also with
+`PYTHONIOENCODING=utf-8` set. Then the text you read back and dedupe against is wrong. Read threads that you
+dedupe against with `curl` and a bearer token (`az account get-access-token --resource
+499b84ac-1321-427f-aa17-267ca6975798`), and post comment text from a UTF-8 JSON file (`az rest --body @file.json`),
+not as an inline argument.
 
 ```bash
 az repos pr show --id <id> --org $ORG \

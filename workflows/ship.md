@@ -73,7 +73,12 @@ git push -u origin <branch>
 
 ## 6. Create the PR
 
-On Windows set `PYTHONIOENCODING=utf-8` first (see `pr-review.md`).
+On Windows, `az` can drop non-ASCII characters (emoji, em dashes) from the text you send and from its
+output, also with `PYTHONIOENCODING=utf-8`. If the description has such characters: create the PR, then set
+the description from a UTF-8 JSON file (`{"description": "..."}`) with
+`az rest --method patch --uri "<org>/<project>/_apis/git/repositories/<repo>/pullrequests/<id>?api-version=7.1" --resource 499b84ac-1321-427f-aa17-267ca6975798 --body @pr.json`.
+Check the result with `curl` and a bearer token (`az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798`),
+not with `az repos pr show`: the `az` read-back can lose the characters again.
 
 ```bash
 az repos pr create --source-branch <branch> --target-branch <default> \

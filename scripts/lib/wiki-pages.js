@@ -17,6 +17,22 @@ function git(args, cwd) {
     .filter(Boolean);
 }
 
+function hasRef(ref, cwd) {
+  try {
+    git(['rev-parse', '--verify', '--quiet', ref], cwd);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** null when no localPath is set; else whether the local wiki clone folder exists. */
+function cloneFound(localPath, repoPath = '.') {
+  return localPath ? fs.existsSync(path.resolve(repoPath, localPath)) : null;
+}
+
+const noCloneMsg = (p) => `wiki clone ${p} not found: page existence unknown (clone it, or run in the main checkout)`;
+
 /** Parse a page-map object: drops "_" keys, checks every value is a list of page paths. */
 function normalizePageMap(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('page map must be a JSON object of "path prefix": ["/Page", ...]');
@@ -107,6 +123,7 @@ function pageNameProblems(pagePath) {
  */
 function newPagePlan(pagePath, { template, localPath = null, repoPath = '.' } = {}) {
   const page = String(pagePath).trim();
+  if (/^[A-Za-z]:[\\/]/.test(page)) throw new Error(`"${page}" looks like Git Bash turned "/Area/Page" into a Windows path; run with MSYS_NO_PATHCONV=1`);
   if (!page.startsWith('/') || !page.split('/').filter(Boolean).length) throw new Error(`not a wiki page path (must start with "/"): ${pagePath}`);
   const warnings = pageNameProblems(page);
   const out = { page, title: page.split('/').filter(Boolean).pop(), file: null, exists: null, order: null, content: renderPageTemplate(template, page), warnings };
@@ -118,8 +135,12 @@ function newPagePlan(pagePath, { template, localPath = null, repoPath = '.' } = 
   const orderAbs = path.resolve(repoPath, orderFile);
   const listed = fs.existsSync(orderAbs) ? fs.readFileSync(orderAbs, 'utf8').split(/\r?\n/).map((s) => s.trim()).includes(name) : false;
   out.file = file.replace(/\\/g, '/');
-  out.exists = fs.existsSync(path.resolve(repoPath, file));
   out.order = { file: orderFile.replace(/\\/g, '/'), name, listed };
+  if (!cloneFound(localPath, repoPath)) {
+    warnings.push(noCloneMsg(localPath)); // exists stays null: unknown
+    return out;
+  }
+  out.exists = fs.existsSync(path.resolve(repoPath, file));
   if (out.exists) warnings.push(`${out.file} already exists: edit the page, do not seed it again`);
   return out;
 }
@@ -128,7 +149,8 @@ function renderNewPage(plan) {
   const out = [];
   for (const w of plan.warnings) out.push(`WARNING: ${w}`);
   if (plan.file) {
-    out.push(`File:   ${plan.file}${plan.exists ? '  (exists)' : '  (new)'}`);
+    const state = plan.exists === null ? '  (unknown: no wiki clone)' : plan.exists ? '  (exists)' : '  (new)';
+    out.push(`File:   ${plan.file}${state}`);
     out.push(`.order: ${plan.order.file} — ${plan.order.listed ? `already lists "${plan.order.name}"` : `add the line "${plan.order.name}"`}`);
   }
   out.push('', '----- page content (fill the sections from the code) -----', plan.content.replace(/\n$/, ''));
@@ -140,8 +162,13 @@ function renderNewPage(plan) {
  * @returns {{base: string, mergeBase: string, files: string[]}}
  */
 function changedFiles(repoPath = '.', base = null) {
-  const ref = base || detectDefaultBranch(repoPath, null);
-  if (!ref) throw new Error('cannot find the base branch; pass --base <ref>');
+  let ref = base;
+  if (!ref) {
+    const b = detectDefaultBranch(repoPath, null);
+    if (!b) throw new Error('cannot find the base branch; pass --base <ref>');
+    // The local default branch is often behind; the remote one is what the PR merges into.
+    ref = hasRef(`refs/remotes/origin/${b}`, repoPath) ? `origin/${b}` : b;
+  }
   let mergeBase;
   try {
     [mergeBase] = git(['merge-base', 'HEAD', ref], repoPath);
@@ -154,9 +181,11 @@ function changedFiles(repoPath = '.', base = null) {
 
 function renderPages(result, { base, localPath, repoPath = '.' } = {}) {
   const out = [];
+  const found = cloneFound(localPath, repoPath);
+  if (found === false) out.push(noCloneMsg(localPath), '');
   for (const { page, files } of result.pages) {
     const file = localPath ? pageToFile(page, localPath) : null;
-    const isNew = file && !fs.existsSync(path.resolve(repoPath, file)) ? `  NEW PAGE: start from sage wiki-template --page "${page}"` : '';
+    const isNew = found && !fs.existsSync(path.resolve(repoPath, file)) ? `  NEW PAGE: start from sage wiki-template --page "${page}"` : '';
     out.push(file ? `${page}    (${file.replace(/\\/g, '/')})${isNew}` : page);
     for (const f of files) out.push(`    ${f}`);
   }
@@ -168,4 +197,4 @@ function renderPages(result, { base, localPath, repoPath = '.' } = {}) {
   return out.join('\n') + '\n';
 }
 
-module.exports = { normalizePageMap, loadPageMap, mapFiles, pageToFile, changedFiles, renderPages, renderPageTemplate, pageNameProblems, newPagePlan, renderNewPage };
+module.exports = { normalizePageMap, loadPageMap, mapFiles, pageToFile, changedFiles, cloneFound, renderPages, renderPageTemplate, pageNameProblems, newPagePlan, renderNewPage };
