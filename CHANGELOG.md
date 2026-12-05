@@ -5,7 +5,13 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-05
+
+### Added
+- **`workItems.parentRule` (`warn` | `refuse`, default `warn`):** what a missing parent, or a parent of a type that `workItems.hierarchy` does not allow, does when SAGE creates a ticket. With `refuse`, `sage start --new` and `sage item add` stop and name the parent type to pass. Before, a missing parent was only a warning in `sage start --new`, `sage item add` did not check the parent at all, and neither checked the parent's type, so a Feature was created with no Epic. A team that wants the full chain Epic → Feature → User Story → Task sets `requireParent: [Feature, User Story, Task, Bug]` and `parentRule: refuse` (`scripts/lib/hierarchy.js`, `scripts/lib/start-work.js`, `scripts/lib/capture.js`, `scripts/sage.js`, `scripts/lib/config.js`, `config/config.example.yaml`, tests).
+
 ### Changed
+- **New tickets name their parent:** `workflows/start-work.md` (step 1b) and `workflows/backlog-capture.md` say that every type in `requireParent` needs a parent of an allowed type: a new Feature needs an Epic (an open one, or a new one after approval). Never offer "no parent" for such a type (`references/work-item-rules.md`, `modules/work-items.md`).
 - **`/sage finish` step 5 reads the repo rules too:** a post-merge step can be in a rule that `CLAUDE.md` only names (for example "put the pushed wiki page URLs in a PR comment"). Before, step 5 read only `CLAUDE.md` and the project skills, so it missed such steps (`workflows/finish-work.md`).
 
 ## [1.5.6] — 2026-12-05

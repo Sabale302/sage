@@ -132,6 +132,20 @@ test('item add: --area overrides capture.areaPath; the preview shows the draft',
   assert.match(txt, /### New ticket\n\n- Type: Product Backlog Item\n- Title: Bulk export\n- Parent: #101\n- Iteration: Example\n- Area: Example\\Platform\n- Tags: feature; captured\n- Related: #103/);
 });
 
+test('item add: parentRule warn warns, refuse stops a missing or wrong-type parent', () => {
+  const s = setup();
+  const d = { tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.' };
+  assert.match(CAP.buildAddPlan(d, s.opts).warnings.join('\n'), /Product Backlog Item needs a parent of type Feature/);
+  const wi = { ...s.opts.config.workItems, requireParent: ['Feature', 'Product Backlog Item', 'Task', 'Bug'], parentRule: 'refuse' };
+  const strict = { ...s.opts, config: { ...s.opts.config, workItems: wi } };
+  assert.throws(() => CAP.buildAddPlan(d, strict), /Product Backlog Item needs a parent of type Feature \(pass --parent <id>\)/);
+  assert.throws(() => CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Epic' } }, strict), /parent #7 has type Epic/);
+  assert.throws(() => CAP.buildAddPlan({ ...d, wiType: 'Feature', tag: null }, strict), /Feature needs a parent of type Epic/);
+  const ok = CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Feature' } }, strict);
+  assert.equal(ok.plan.actions[0].payload.parentId, 7);
+  assert.deepEqual(ok.warnings, []);
+});
+
 test('item add --extend: comment + related links, no create', () => {
   const s = setup();
   const { plan } = CAP.buildAddPlan({ extendId: 103, title: 'Also export filters', description: 'Keep the filters', related: [111, 103] }, s.opts);

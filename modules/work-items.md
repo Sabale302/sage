@@ -10,7 +10,8 @@ and propose comments/links/field updates/creations backed by evidence.
 ## Inputs
 
 - `workItems.types` — which type names are requirement / task / bug / feature / epic.
-- `workItems.hierarchy` (child → allowed parents), `workItems.requireParent`.
+- `workItems.hierarchy` (child → allowed parents), `workItems.requireParent`, `workItems.parentRule`
+  (`warn` | `refuse`: a missing or wrong-type parent at create).
 - `workItems.states.categories` (optional explicit state → category mapping).
 - `workItems.transitions` (`workStarted`, `workCompleted`, `workDone`, `qaSignOff`, `preferResolved`, `byType`).
 - `workItems.fields` — field reference names (story points, effort, size, remaining work, AC, priority, ...).

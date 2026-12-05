@@ -106,7 +106,10 @@ Issue (Basic) → Epic
 
 Bugs may sit under a Feature or a requirement type (depends on team "bugs as requirements/tasks" setting).
 `workItems.requireParent` lists types that must have a parent (default: the requirement types). Adapt
-`workItems.types` and `hierarchy` for custom processes.
+`workItems.types` and `hierarchy` for custom processes. `workItems.parentRule` says what a missing parent,
+or a parent of a type that `hierarchy` does not allow, does when SAGE creates a ticket (`sage start --new`,
+`sage item add`): `warn` (default) shows a warning, `refuse` stops the create. Example of a full chain
+Epic → Feature → User Story → Task: `requireParent: [Feature, User Story, Task, Bug]`, `parentRule: refuse`.
 
 ## Quality rules (backlog readiness)
 

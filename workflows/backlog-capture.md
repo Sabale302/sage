@@ -32,6 +32,9 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
    else the project's default area. The preview shows the draft (type, title, parent, iteration, area, tags,
    related links): read it out to the user before you approve. The engine stops when an open ticket has a
    very similar title; extend that ticket, or pass `--force` only after the user confirms it is new work.
+   Every type in `workItems.requireParent` needs a `--parent` of a type in `workItems.hierarchy` (with
+   `workItems.parentRule: refuse` the engine stops without one). Ask the user for the parent; never offer
+   "no parent" for such a type. A new parent (for example a new Feature or Epic) needs its own draft and approval.
 4. **Link.** Search again for tickets the new one touches: the same module or file, one that blocks or
    unblocks it, a follow-up of the same work. Put them in `--related` (on add or extend). Show the links in
    the plan.

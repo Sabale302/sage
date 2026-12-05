@@ -17,6 +17,7 @@
 const { makeAction } = require('./analyze/findings');
 const { buildPlan } = require('./plan');
 const states = require('./states');
+const { parentProblem, parentRefuses } = require('./hierarchy');
 const { escapeHtml, stripHtml, textSimilarity, truncate, isoDate, shortHash } = require('./util');
 
 const MAX_PROJECT_ITEMS = 5000;
@@ -165,6 +166,8 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
       'If the work is not clear, ask the user — do not invent one.');
   }
   const type = typeFor(draft.tag, draft.wiType, cap);
+  const problem = parentProblem(type, draft.parentId ? draft.parentItem || { id: draft.parentId } : null, config);
+  if (problem && parentRefuses(config)) throw new Error(problem);
   const fields = { 'System.Title': title, 'System.Description': toHtml(description) };
   const tags = renderTags(cap.tags || [], { tag: draft.tag });
   if (tags.length) fields['System.Tags'] = tags.join('; ');
@@ -178,7 +181,7 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
   const action = makeAction({ type: 'create_work_item', payload, evidence: [`requested by the developer: "${title}"${draft.tag ? ` (tag ${draft.tag})` : ''}`],
     confidence: 1, reason: 'new backlog item' });
-  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [] };
+  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: problem ? [problem] : [] };
 }
 
 /** A ticket that is already finished or removed cannot be done, dropped or merged. */

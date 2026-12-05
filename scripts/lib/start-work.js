@@ -16,6 +16,7 @@ const conventional = require('./conventional');
 const gitBranch = require('./git-branch');
 const { escapeHtml, isBlank, textSimilarity } = require('./util');
 const { acFormatProblem } = require('./quality');
+const { parentProblem, parentRefuses } = require('./hierarchy');
 const localBacklog = require('./local-backlog');
 const fs = require('fs');
 const path = require('path');
@@ -224,8 +225,9 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   const sw = config.startWork || {};
   if (sw.moveToCurrentSprint !== false && !noSprint && ctx.iteration && ctx.iteration.path) fields['System.IterationPath'] = ctx.iteration.path;
   if (areaPath) fields['System.AreaPath'] = areaPath;
-  const requireParent = (config.workItems && config.workItems.requireParent) || [];
-  if (!parentId && requireParent.includes(type)) warnings.push(`${type} items are normally linked to a parent (pass --parent <id>)`);
+  const problem = parentProblem(type, parentId ? draft.parentItem || { id: parentId } : null, config);
+  if (problem && parentRefuses(config)) throw new Error(problem);
+  if (problem) warnings.push(problem);
 
   const action = makeAction({
     type: 'create_work_item',
@@ -268,6 +270,7 @@ async function startWork({ adapter, config, policies, snapshot = {}, id = null, 
   let created = null;
 
   if (draft) {
+    if (draft.parentId && !draft.parentItem) draft.parentItem = await adapter.getWorkItem(Number(draft.parentId)).catch(() => null);
     const { plan, warnings } = buildCreatePlan(draft, ctx, { config, policies, noSprint: opts.noSprint, now });
     if (config.localBacklog && config.localBacklog.path && !opts.localId) {
       warnings.push(`your team keeps a local backlog (${config.localBacklog.path}); pass --local-id <id> to link the new ticket to its item`);

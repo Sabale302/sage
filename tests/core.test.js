@@ -121,6 +121,9 @@ test('config: fixture loads, placeholders and invalid values are reported', () =
   assert.ok(bad.errors.some((e) => /capture group/.test(e)));
   const badQa = validate(deepMerge(DEFAULT_CONFIG, { workItems: { transitions: { qaSignOff: 'yes' } } }), DEFAULT_POLICIES);
   assert.ok(badQa.errors.some((e) => /qaSignOff/.test(e)));
+  const badRule = validate(deepMerge(DEFAULT_CONFIG, { workItems: { parentRule: 'block' } }), DEFAULT_POLICIES);
+  assert.ok(badRule.errors.some((e) => /workItems.parentRule must be one of warn, refuse/.test(e)));
+  assert.equal(validate(deepMerge(DEFAULT_CONFIG, { workItems: { parentRule: 'refuse' } }), DEFAULT_POLICIES).errors.some((e) => /parentRule/.test(e)), false);
   assert.throws(() => loadConfig({ configPath: path.join(H.FIXTURES, 'missing.yaml') }), /not found/);
 });
 

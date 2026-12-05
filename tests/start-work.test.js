@@ -303,6 +303,26 @@ test('create: requirement ACs use their own field; missing parts produce warning
   assert.throws(() => SW.buildCreatePlan({ title: 'x' }, ctx, { config, policies }), /type is required/);
 });
 
+test('create: parentRule warn warns, refuse stops a missing or wrong-type parent', async () => {
+  const { config, policies } = setup();
+  const ctx = { me: null, iteration: null, snap: { processStates: {} } };
+  const d = { title: 'Team tools and ways of working', description: 'Home for the tools the team uses to build and ship.' };
+  const strict = { ...config, workItems: { ...config.workItems, requireParent: ['Feature', 'User Story', 'Task', 'Bug'], parentRule: 'refuse' } };
+  // warn (default): a User Story without a parent is created with a warning.
+  const warned = SW.buildCreatePlan({ ...d, type: 'User Story' }, ctx, { config, policies, now: H.NOW });
+  assert.match(warned.warnings.join('\n'), /User Story needs a parent of type Feature \(pass --parent <id>\)/);
+  // refuse: a Feature without an Epic, and a Task under a Feature, are stopped.
+  assert.throws(() => SW.buildCreatePlan({ ...d, type: 'Feature' }, ctx, { config: strict, policies }), /Feature needs a parent of type Epic/);
+  assert.throws(() => SW.buildCreatePlan({ ...d, type: 'Task', parentId: 9, parentItem: { id: 9, type: 'Feature' } }, ctx, { config: strict, policies }),
+    /parent #9 has type Feature; Task needs a parent of type Product Backlog Item or User Story/);
+  // A full chain passes: Feature under an Epic, Task under a User Story.
+  for (const [type, parentType] of [['Feature', 'Epic'], ['User Story', 'Feature'], ['Task', 'User Story']]) {
+    const r = SW.buildCreatePlan({ ...d, type, parentId: 9, parentItem: { id: 9, type: parentType } }, ctx, { config: strict, policies, now: H.NOW });
+    assert.equal(r.plan.actions[0].payload.parentId, 9);
+    assert.doesNotMatch(r.warnings.join('\n'), /parent/);
+  }
+});
+
 test('create: --area sets the area path and the preview shows it', async () => {
   const s = setup();
   const dry = await run(s, { draft: { ...DRAFT, areaPath: 'Example\\Platform' }, opts: { as: 'Dev C', execute: true } });

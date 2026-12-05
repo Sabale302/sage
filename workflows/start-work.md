@@ -106,7 +106,9 @@ Set in `policies.yaml` → `startWork.approval`:
 1b. **Check the Feature state.** Add work under a Feature (or User Story) only if it is not Closed, Resolved
    or Removed. If the fitting Feature is Closed or Resolved, draft a **new Feature** under the same Epic, then
    the User Story + Task (or Bug) under it. Do not reopen the closed Feature. Show the draft before you create
-   it. Never create an Epic without the user's approval.
+   it. Never create an Epic without the user's approval. Every type in `workItems.requireParent` needs a
+   parent of a type in `workItems.hierarchy`. A new Feature therefore needs an Epic: pick an open Epic, or
+   draft a new Epic and create it only after the user approves. Never offer "no parent" for such a type.
 1c. **Extend before you add.** Search the open tickets in the matching area (title words, error text, file
    paths, `b-<id>` tag) and, if the team keeps a local backlog (`localBacklog.path`), its open items. If one
    already covers the work, propose to start that ticket (or add the new detail to it as a comment) instead

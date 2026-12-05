@@ -535,6 +535,7 @@ async function cmdItem(flags, sub) {
       draft.extendItem = ext;
       report.items = [short(ext)];
     }
+    if (draft.parentId && !extendId) [draft.parentItem] = await fetch([draft.parentId]);
     if (related.length) await fetch(related);
     try {
       built = capture.buildAddPlan(draft, opts);

@@ -49,6 +49,7 @@ const DEFAULT_CONFIG = {
       Task: ['Product Backlog Item', 'User Story', 'Requirement', 'Bug', 'Issue'],
     },
     requireParent: ['Product Backlog Item', 'User Story', 'Requirement'],
+    parentRule: 'warn', // warn | refuse: what a missing parent, or a parent of the wrong type, does at create
     states: { categories: {} },
     transitions: { workStarted: null, workCompleted: null, workDone: null, qaSignOff: null, preferResolved: true, byType: {} },
     fields: {
@@ -285,6 +286,8 @@ function validate(config, policies) {
   if (q.acceptanceCriteriaFormat && !VALID_AC_FORMATS.includes(q.acceptanceCriteriaFormat)) {
     errors.push(`quality.acceptanceCriteriaFormat must be one of ${VALID_AC_FORMATS.join(', ')}`);
   }
+  const pr = (config.workItems || {}).parentRule;
+  if (pr !== undefined && !['warn', 'refuse'].includes(pr)) errors.push('workItems.parentRule must be one of warn, refuse');
   const lb = config.localBacklog || {};
   for (const [key, groups] of [['itemHeading', 2], ['statusLine', 1]]) {
     if (!lb[key]) continue;

@@ -71,6 +71,8 @@ workItems:
     Bug: [Feature, Product Backlog Item, User Story, Requirement]
     Task: [Product Backlog Item, User Story, Requirement, Bug, Issue]
   requireParent: [Product Backlog Item, User Story, Requirement]
+  parentRule: warn          # warn | refuse: what a missing parent, or a parent of the wrong type
+                            # (see hierarchy), does when SAGE creates a ticket. refuse = no create.
   states:
     # Optional explicit state -> category mapping for customized processes.
     # Categories: Proposed, InProgress, Resolved, Completed, Removed. Example:
