@@ -166,10 +166,13 @@ class MockAdapter {
     return clone(wi);
   }
 
-  async setParent(id, parentId) {
+  async setParent(id, parentId, expectedFrom) {
     this._maybeFail('setParent', id);
     const wi = this._wi(id);
     this._wi(parentId);
+    if (expectedFrom !== undefined && (wi.parentId ?? null) !== (expectedFrom ?? null)) {
+      throw new Error(`parent of #${id} changed since the plan (now ${wi.parentId ? `#${wi.parentId}` : 'none'}, planned ${expectedFrom ? `#${expectedFrom}` : 'none'})`);
+    }
     wi.relations = (wi.relations || []).filter((r) => r.kind !== 'parent');
     wi.relations.push({ kind: 'parent', targetId: parentId });
     wi.parentId = parentId;

@@ -415,8 +415,13 @@ class AzureDevOpsAdapter {
    * Make parentId the parent of id. A work item has one parent, so the old parent link (if any) is removed in
    * the same patch. The patch tests the revision it read, so a change in between fails (HTTP 412).
    */
-  async setParent(id, parentId) {
+  async setParent(id, parentId, expectedFrom) {
     const raw = await this.get(`${this.p()}/_apis/wit/workitems/${id}`, { $expand: 'relations' });
+    // Check the planned old parent against this read: the rev test below guards this read, not an earlier one.
+    const now = normalizeWorkItem(raw, this.fields, this.webBase).parentId ?? null;
+    if (expectedFrom !== undefined && now !== (expectedFrom ?? null)) {
+      throw new AdoError(`parent of #${id} changed since the plan (now ${now ? `#${now}` : 'none'}, planned ${expectedFrom ? `#${expectedFrom}` : 'none'})`);
+    }
     const old = (raw.relations || []).findIndex((r) => r.rel === KIND_REL.parent);
     const patch = [{ op: 'test', path: '/rev', value: raw.rev }];
     if (old >= 0) patch.push({ op: 'remove', path: `/relations/${old}` });

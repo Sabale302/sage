@@ -5,6 +5,16 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.2] — 2026-12-05
+
+### Fixed
+- **`parentRule: refuse` now fails closed.** A parent that cannot be read (wrong id, deleted, network error), or whose type is not known, is now a parent problem: refused with `refuse`, a warning with `warn`. Before, `sage start --parent N` turned a failed read into "no type", and the type check passed it silently (`scripts/lib/hierarchy.js`, `scripts/lib/start-work.js`, tests).
+- **A refused `sage start --new` is a normal report.** It shows "Stopped:", exits 1 and gives JSON with `--format json`. Before, it was a thrown error with no JSON (`scripts/lib/start-work.js`, tests).
+- **`sage item parent` refuses a loop.** It walks the parents of the new parent and stops when #N is among them (`scripts/lib/capture.js`, `scripts/sage.js`, tests).
+- **`setParent` checks the planned old parent in its own read.** The rev test guards that read, so a parent change after the executor's read is no longer removed without a warning (`scripts/lib/adapters/azure-devops.js`, `scripts/lib/adapters/mock.js`, `scripts/lib/execute.js`, `scripts/lib/adapters/index.js`, tests).
+- An empty `workItems.parentRule:` key (null) now means the default, not a config error (`scripts/lib/config.js`, tests).
+- Format slip `STATUS_WORDS ={` in `scripts/lib/capture.js`.
+
 ## [1.6.1] — 2026-12-05
 
 ### Added

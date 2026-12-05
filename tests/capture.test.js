@@ -219,6 +219,25 @@ test('item parent: replaces the old parent in one update; type check, refusals a
   assert.equal(live(s2, 111).parentId, 101, 'the newer parent stays');
 });
 
+test('item parent: refuses a loop; setParent refuses a parent that changed after the executor read', async () => {
+  const s = setup();
+  // #102 sits under #20 (and #20 under #10): #102 or #10's child chain cannot become the parent of #20.
+  assert.match(CAP.buildParentPlan(wi(s, 20), wi(s, 102), { ...s.opts, parentChain: [20, 10] }).refused, /#102 sits under #20; .* would make a loop/);
+  assert.equal(CAP.buildParentPlan(wi(s, 111), wi(s, 102), { ...s.opts, parentChain: [20, 10] }).refused, undefined);
+  // The adapter checks the planned old parent against its own read.
+  await assert.rejects(s.adapter.setParent(111, 102, 999), /parent of #111 changed since the plan \(now #20, planned #999\)/);
+  assert.equal(live(s, 111).parentId, 20, 'nothing changed');
+  await s.adapter.setParent(111, 102, 20);
+  assert.equal(live(s, 111).parentId, 102);
+});
+
+test('cli: item parent refuses a loop', () => {
+  const { dir, base } = cliDir();
+  const loop = sage(['item', 'parent', ...base, '--id', '20', '--parent', '102'], dir);
+  assert.equal(loop.status, 1, loop.stderr);
+  assert.match(loop.stdout, /\*\*Stopped:\*\* #102 sits under #20/);
+});
+
 test('cli: item parent previews; bad ids stop', () => {
   const { dir, base } = cliDir();
   const ok = sage(['item', 'parent', ...base, '--id', '111', '--parent', '102'], dir);

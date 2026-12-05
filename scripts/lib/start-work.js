@@ -226,7 +226,7 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   if (sw.moveToCurrentSprint !== false && !noSprint && ctx.iteration && ctx.iteration.path) fields['System.IterationPath'] = ctx.iteration.path;
   if (areaPath) fields['System.AreaPath'] = areaPath;
   const problem = parentProblem(type, parentId ? draft.parentItem || { id: parentId } : null, config);
-  if (problem && parentRefuses(config)) throw new Error(problem);
+  if (problem && parentRefuses(config)) throw Object.assign(new Error(problem), { parentRefused: true });
   if (problem) warnings.push(problem);
 
   const action = makeAction({
@@ -270,8 +270,20 @@ async function startWork({ adapter, config, policies, snapshot = {}, id = null, 
   let created = null;
 
   if (draft) {
-    if (draft.parentId && !draft.parentItem) draft.parentItem = await adapter.getWorkItem(Number(draft.parentId)).catch(() => null);
-    const { plan, warnings } = buildCreatePlan(draft, ctx, { config, policies, noSprint: opts.noSprint, now });
+    if (draft.parentId && !draft.parentItem) {
+      // A failed read is kept as a readError, so the parent check reports it instead of passing it.
+      draft.parentItem = await adapter.getWorkItem(Number(draft.parentId))
+        .catch((e) => ({ id: Number(draft.parentId), type: null, readError: (e && e.message) || 'read failed' }));
+    }
+    let built;
+    try {
+      built = buildCreatePlan(draft, ctx, { config, policies, noSprint: opts.noSprint, now });
+    } catch (e) {
+      // parentRule "refuse": a normal "Stopped" report (also for --format json), not a crash.
+      if (!e.parentRefused) throw e;
+      return { mode: 'create', me: who, sprint, draft, plan: null, warnings: [], refused: e.message };
+    }
+    const { plan, warnings } = built;
     if (config.localBacklog && config.localBacklog.path && !opts.localId) {
       warnings.push(`your team keeps a local backlog (${config.localBacklog.path}); pass --local-id <id> to link the new ticket to its item`);
     }

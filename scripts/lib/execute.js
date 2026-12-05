@@ -143,7 +143,7 @@ async function runAction(a, { adapter, policies, snapshot, config, plan, now }) 
         if ((wi.parentId ?? null) !== planned) {
           return { status: 'skipped', detail: `parent changed since the plan (now ${wi.parentId ? `#${wi.parentId}` : 'none'}, planned ${planned ? `#${planned}` : 'none'})` };
         }
-        await adapter.setParent(a.workItemId, targetId);
+        await adapter.setParent(a.workItemId, targetId, planned);
         const back = await adapter.getWorkItem(a.workItemId);
         return { status: 'applied', detail: `set parent to ${targetId}${planned ? ` (was ${planned})` : ''}`, verified: back.parentId === targetId };
       }

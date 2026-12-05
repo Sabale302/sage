@@ -323,6 +323,33 @@ test('create: parentRule warn warns, refuse stops a missing or wrong-type parent
   }
 });
 
+test('create: refuse fails closed on an unreadable or untyped parent; the refusal is a report, also in JSON', async () => {
+  const refuse = { workItems: { requireParent: ['Feature', 'User Story', 'Task', 'Bug'], parentRule: 'refuse' } };
+  // A parent that cannot be read (here: does not exist) stops the create in refuse mode. Nothing is written.
+  const s = setup({ config: refuse });
+  // parentItem: undefined, because startWork caches the parent on the draft and DRAFT is shared.
+  const r = await run(s, { draft: { ...DRAFT, parentId: 99999, parentItem: undefined }, opts: { execute: true, approve: 'all' } });
+  assert.equal(r.mode, 'create');
+  assert.equal(r.plan, null);
+  assert.match(r.refused, /parent #99999 could not be read \(.+\); Task needs a parent of type/);
+  assert.match(SW.renderStart(r), /\*\*Stopped:\*\* parent #99999 could not be read/);
+  assert.deepEqual(s.adapter.writes, []);
+  // A parent whose type is not known: refuse stops it, warn (the default) warns. Never a silent pass.
+  const { config, policies } = setup();
+  const ctx = { me: null, iteration: null, snap: { processStates: {} } };
+  const strict = deepMerge(config, refuse);
+  assert.throws(() => SW.buildCreatePlan({ ...DRAFT, parentId: 9, parentItem: undefined }, ctx, { config: strict, policies }), /the type of parent #9 is not known; Task needs/);
+  const warned = SW.buildCreatePlan({ ...DRAFT, parentId: 9, parentItem: undefined }, ctx, { config, policies, now: H.NOW });
+  assert.match(warned.warnings.join('\n'), /the type of parent #9 is not known/);
+  // CLI: exit 1 and a JSON report with the refusal.
+  const dir = H.tmpDir('sage-start-refuse-');
+  fs.writeFileSync(path.join(dir, 'cfg.yaml'), fs.readFileSync(H.CONFIG, 'utf8').replace('workItems:\n', 'workItems:\n  parentRule: refuse\n  requireParent: [Feature, Task]\n'));
+  const cli = sage(['start', '--snapshot', H.SNAPSHOT, '--config', path.join(dir, 'cfg.yaml'), '--now', '2026-11-20T12:00:00Z', '--as', 'Dev C',
+    '--new', '--wi-type', 'Feature', '--title', 'Team tools and ways of working', '--description', 'Home for the tools the team uses to build and ship.', '--format', 'json'], dir);
+  assert.equal(cli.status, 1, cli.stderr);
+  assert.match(JSON.parse(cli.stdout).refused, /Feature needs a parent of type Epic/);
+});
+
 test('create: --area sets the area path and the preview shows it', async () => {
   const s = setup();
   const dry = await run(s, { draft: { ...DRAFT, areaPath: 'Example\\Platform' }, opts: { as: 'Dev C', execute: true } });

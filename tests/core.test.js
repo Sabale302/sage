@@ -124,6 +124,8 @@ test('config: fixture loads, placeholders and invalid values are reported', () =
   const badRule = validate(deepMerge(DEFAULT_CONFIG, { workItems: { parentRule: 'block' } }), DEFAULT_POLICIES);
   assert.ok(badRule.errors.some((e) => /workItems.parentRule must be one of warn, refuse/.test(e)));
   assert.equal(validate(deepMerge(DEFAULT_CONFIG, { workItems: { parentRule: 'refuse' } }), DEFAULT_POLICIES).errors.some((e) => /parentRule/.test(e)), false);
+  // An empty key (`parentRule:` in YAML is null) means the default, not an error.
+  assert.equal(validate(deepMerge(DEFAULT_CONFIG, { workItems: { parentRule: null } }), DEFAULT_POLICIES).errors.some((e) => /parentRule/.test(e)), false);
   assert.throws(() => loadConfig({ configPath: path.join(H.FIXTURES, 'missing.yaml') }), /not found/);
 });
 

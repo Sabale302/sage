@@ -287,7 +287,7 @@ function validate(config, policies) {
     errors.push(`quality.acceptanceCriteriaFormat must be one of ${VALID_AC_FORMATS.join(', ')}`);
   }
   const pr = (config.workItems || {}).parentRule;
-  if (pr !== undefined && !['warn', 'refuse'].includes(pr)) errors.push('workItems.parentRule must be one of warn, refuse');
+  if (pr !== undefined && pr !== null && !['warn', 'refuse'].includes(pr)) errors.push('workItems.parentRule must be one of warn, refuse');
   const lb = config.localBacklog || {};
   for (const [key, groups] of [['itemHeading', 2], ['statusLine', 1]]) {
     if (!lb[key]) continue;

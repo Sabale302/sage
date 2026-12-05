@@ -280,9 +280,11 @@ function buildMergePlan(keep, folded, { config, policies, snap, now = new Date()
  * `item parent`: make `parent` the parent of `wi` (one add_link of kind parent; the executor replaces the old
  * parent link in the same update). The type check of workItems.hierarchy applies, as in `item add`.
  */
-function buildParentPlan(wi, parent, { config, policies, snap, now = new Date() }) {
+function buildParentPlan(wi, parent, { config, policies, snap, now = new Date(), parentChain = [] }) {
   if (wi.id === parent.id) throw new Error(`#${wi.id} cannot be its own parent`);
   if (wi.parentId === parent.id) return { refused: `#${parent.id} is already the parent of #${wi.id}.` };
+  // parentChain: the ids above `parent` (its parent, grandparent, ...). #wi among them would make a loop.
+  if (parentChain.includes(wi.id)) return { refused: `#${parent.id} sits under #${wi.id}; making it the parent of #${wi.id} would make a loop.` };
   const cat = (w) => states.categoryOf(w.state, w.type, snap, config);
   if (cat(parent) === 'Removed') return { refused: `#${parent.id} was removed ("${parent.state}"); pick an open parent.` };
   const problem = parentProblem(wi.type, parent, config);
@@ -299,7 +301,7 @@ function buildParentPlan(wi, parent, { config, policies, snap, now = new Date() 
   return { plan: planOf([action], 'backlog-parent', { policies, snap, now }), warnings };
 }
 
-const STATUS_WORDS ={ applied: 'done', 'dry-run': 'would do', 'not-approved': 'waiting for approval', skipped: 'skipped', failed: 'FAILED' };
+const STATUS_WORDS = {applied: 'done', 'dry-run': 'would do', 'not-approved': 'waiting for approval', skipped: 'skipped', failed: 'FAILED' };
 
 /** Plain-language markdown for a `sage item` report. */
 function renderItem(r) {

@@ -569,7 +569,15 @@ async function cmdItem(flags, sub) {
     report.items = [short(wi), short(parent)];
     const old = wi.parentId && wi.parentId !== parentId ? (await adapter.getWorkItems([wi.parentId]))[0] : null;
     if (old) report.items.push({ ...short(old), title: `${old.title} (old parent)` });
-    built = capture.buildParentPlan(wi, parent, opts);
+    // The ids above the new parent, for the loop check (stops at a missing item or after 20 levels).
+    const parentChain = [];
+    for (let up = parent.parentId; up && parentChain.length < 20 && !parentChain.includes(up); ) {
+      parentChain.push(up);
+      if (up === id) break;
+      const [next] = await adapter.getWorkItems([up]);
+      up = next ? next.parentId : null;
+    }
+    built = capture.buildParentPlan(wi, parent, { ...opts, parentChain });
   } else {
     const keepId = idFlag(flags, 'keep');
     const folded = idList(flags, 'ids');
