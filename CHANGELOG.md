@@ -5,6 +5,10 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **`sage start` also starts the parents that are still New / To Do.** It moved only the item (and its child Tasks), so a Feature stayed "New" while its Story was in progress. The walk goes up while a parent is in a Proposed state and stops at the first started one. Off with `startWork.startParents: false` (`scripts/lib/start-work.js`, `scripts/lib/config.js`, tests).
+- **A start-work test failed on a Windows clone with CRLF line ends.** It edited the test config with a plain `'workItems:\n'` replace, which did nothing on CRLF files; the match is now `/workItems:\r?\n/` (`tests/start-work.test.js`).
+
 ## [1.7.1] — 2026-12-05
 
 ### Fixed

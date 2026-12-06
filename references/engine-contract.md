@@ -203,7 +203,7 @@ items, refused, plan, execution}`. Exit: 1 refused/usage, 2 a write failed or no
 
 `start` config (`config.startWork`): `branchTemplate` (default `{dev}/{type}/{id}-{slug}`), `devName`,
 `slugMaxLength`, `typeByWorkItemType` (default `Bug: fix`), `defaultType` (`feat`), `createBranch`, `fetchBase`,
-`comment`, `moveToCurrentSprint`. Policies (`policies.startWork`): `approval` (per action type, layered over
+`comment`, `moveToCurrentSprint`, `startParents` (default true: parents still in a Proposed state start too). Policies (`policies.startWork`): `approval` (per action type, layered over
 `approval.actions`) and `duplicateCheck`. `--as "<name>"` stands in for the signed-in user with the mock adapter.
 `--format json` returns `{mode: list|create|start, me, sprint, items|draft, duplicates, refused, warnings, item,
 created, branch, plan, execution, git, commit, next}`. Exit: 1 refused/usage, 2 a write or the branch failed.

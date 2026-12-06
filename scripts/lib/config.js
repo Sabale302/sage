@@ -87,6 +87,7 @@ const DEFAULT_CONFIG = {
     fetchBase: true,
     comment: false, // the ticket's branch link already shows that work started
     moveToCurrentSprint: true,
+    startParents: true, // starting an item also starts its parents that are still New / To Do
   },
   // Optional team quality rules. definitionOfDone: repo-relative markdown checklist; acceptanceCriteriaFormat: free | gherkin.
   quality: { definitionOfDone: null, acceptanceCriteriaFormat: 'free' },

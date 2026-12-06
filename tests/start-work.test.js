@@ -213,6 +213,27 @@ test('start: a requirement also starts its open child Task that is mine', async 
   assert.match(SW.renderStart(r), /## Child Tasks[\s\S]*#111/);
 });
 
+test('start: parents still in a Proposed state start too; config can turn it off', async () => {
+  const s = setup();
+  s.adapter.snapshot.workItems.find((w) => w.id === 111).parentId = 108;
+  const r = await run(s, { id: 111, opts: { as: 'Dev C', execute: true } });
+  assert.deepEqual(types(r.plan), ['update_state', 'update_state']);
+  const parent = r.plan.actions.find((a) => a.workItemId === 108);
+  assert.equal(parent.payload.from, 'New');
+  assert.ok(r.execution.results.every((x) => x.status === 'applied'), JSON.stringify(r.execution.results));
+  assert.notEqual((await s.adapter.getWorkItem(108)).state, 'New');
+  assert.match(SW.renderStart(r), /parent #108 starts/);
+
+  const off = setup({ config: { startWork: { startParents: false } } });
+  off.adapter.snapshot.workItems.find((w) => w.id === 111).parentId = 108;
+  assert.deepEqual(types((await run(off, { id: 111, opts: { as: 'Dev C' } })).plan), ['update_state']);
+});
+
+test('start: a started parent stops the walk (Task 111 under Feature 20 "In Progress")', async () => {
+  const r = await run(setup(), { id: 111, opts: { as: 'Dev C' } });
+  assert.ok(r.plan.actions.every((a) => a.workItemId === 111));
+});
+
 test('start: a child Task owned by someone else is left as is', async () => {
   const s = linkChild(setup());
   const r = await run(s, { id: 108, opts: { as: 'Dev B', execute: true } });
@@ -360,7 +381,7 @@ test('create: refuse fails closed on an unreadable or untyped parent; the refusa
   assert.match(warned.warnings.join('\n'), /the type of parent #9 is not known/);
   // CLI: exit 1 and a JSON report with the refusal.
   const dir = H.tmpDir('sage-start-refuse-');
-  fs.writeFileSync(path.join(dir, 'cfg.yaml'), fs.readFileSync(H.CONFIG, 'utf8').replace('workItems:\n', 'workItems:\n  parentRule: refuse\n  requireParent: [Feature, Task]\n'));
+  fs.writeFileSync(path.join(dir, 'cfg.yaml'), fs.readFileSync(H.CONFIG, 'utf8').replace(/workItems:\r?\n/, 'workItems:\n  parentRule: refuse\n  requireParent: [Feature, Task]\n'));
   const cli = sage(['start', '--snapshot', H.SNAPSHOT, '--config', path.join(dir, 'cfg.yaml'), '--now', '2026-11-20T12:00:00Z', '--as', 'Dev C',
     '--new', '--wi-type', 'Feature', '--title', 'Team tools and ways of working', '--description', 'Home for the tools the team uses to build and ship.', '--format', 'json'], dir);
   assert.equal(cli.status, 1, cli.stderr);

@@ -148,6 +148,7 @@ startWork:
   fetchBase: true           # git fetch the default branch first
   comment: false            # true = also comment "work started on branch …" (the branch link already shows it)
   moveToCurrentSprint: true
+  startParents: true        # starting an item also starts its parents that are still New / To Do
 
 # Optional team quality rules (off by default).
 quality:

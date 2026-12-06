@@ -147,7 +147,7 @@ function assignValue(me) {
 }
 
 /** Board actions (as a plan) for starting work on an existing ticket. */
-function buildStartPlan(wi, ctx, { config, policies, branch, take = false, noSprint = false, noComment = false, now = new Date() }) {
+function buildStartPlan(wi, ctx, { config, policies, branch, parents = [], take = false, noSprint = false, noComment = false, now = new Date() }) {
   const sw = config.startWork || {};
   const warnings = [];
   const actions = [];
@@ -159,6 +159,13 @@ function buildStartPlan(wi, ctx, { config, policies, branch, take = false, noSpr
     if (t.state) {
       actions.push(makeAction({ type: 'update_state', workItemId: wi.id, payload: { from: wi.state, to: t.state, expectedRev: wi.rev }, evidence: ev, confidence: 1, reason: 'work is starting' }));
     } else warnings.push(`could not tell which state means "started" for ${wi.type} (${t.reason}); state left as "${wi.state}"`);
+  }
+  for (const p of parents) {
+    const t = states.targetState('workStarted', p.type, ctx.snap, config);
+    const pev = [`parent #${p.id} (${p.type}, "${p.state}") of #${wi.id}`];
+    if (t.state) {
+      actions.push(makeAction({ type: 'update_state', workItemId: p.id, payload: { from: p.state, to: t.state, expectedRev: p.rev }, evidence: pev, confidence: 1, reason: `parent #${p.id} starts: work started under it` }));
+    } else warnings.push(`could not tell which state means "started" for ${p.type} (${t.reason}); parent #${p.id} left as "${p.state}"`);
   }
 
   const fields = {};
@@ -183,6 +190,32 @@ function buildStartPlan(wi, ctx, { config, policies, branch, take = false, noSpr
   const finding = { id: 'SW-001', severity: 'info', confidence: 1, evidence: ev, proposedActions: actions };
   const plan = buildPlan([finding], { module: 'start-work', policies: startWorkPolicies(policies), snapshot: ctx.snap, now });
   return { plan, warnings };
+}
+
+/**
+ * The parents of wi that are still in a Proposed state, nearest first. The walk stops at the first parent
+ * that has started (its own parents were started with it). Off with config.startWork.startParents === false.
+ */
+async function proposedParents(wi, ctx, config, warnings) {
+  if ((config.startWork || {}).startParents === false) return [];
+  const out = [];
+  const seen = new Set([wi.id]);
+  let pid = wi.parentId;
+  while (pid && !seen.has(pid) && out.length < 5) {
+    seen.add(pid);
+    let p;
+    try {
+      p = await ctx.adapter.getWorkItem(Number(pid));
+    } catch (e) {
+      warnings.push(`could not read parent #${pid} (${e.message}); its state was left as is`);
+      break;
+    }
+    await ensureStates(ctx, p.type);
+    if (states.categoryOf(p.state, p.type, ctx.snap, config) !== 'Proposed') break;
+    out.push(p);
+    pid = p.parentId;
+  }
+  return out;
 }
 
 /** Open tickets whose titles look like the new one. */
@@ -327,7 +360,8 @@ async function startWork({ adapter, config, policies, snapshot = {}, id = null, 
     warnings.push(e.message);
   }
 
-  const { plan, warnings: planWarnings } = buildStartPlan(wi, ctx, { config, policies, branch, take: opts.take, noSprint: opts.noSprint, noComment: opts.noComment, now });
+  const parents = await proposedParents(wi, ctx, config, warnings);
+  const { plan, warnings: planWarnings } = buildStartPlan(wi, ctx, { config, policies, branch, parents, take: opts.take, noSprint: opts.noSprint, noComment: opts.noComment, now });
   warnings.push(...planWarnings);
   const execution = await executePlan(plan, execOpts);
   const children = await startChildTasks(wi, ctx, { config, policies, branch, opts, execOpts, now, warnings });
@@ -479,4 +513,5 @@ module.exports = {
   displayOf,
   linkLocalBacklog,
   ensureStates,
+  proposedParents,
 };
