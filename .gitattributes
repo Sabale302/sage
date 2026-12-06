@@ -1,0 +1,5 @@
+# Same line ends on every clone: code and tests match "\n", and Windows git (core.autocrlf=true) would
+# otherwise check out CRLF files. Windows batch scripts need CRLF to run.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
