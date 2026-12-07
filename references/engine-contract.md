@@ -121,6 +121,7 @@ Every analyzer returns `{ findings: Finding[], metrics: object, gaps: string[] }
     // add_comment:      { "html": "<p>...</p>" }
     // update_state:     { "from": "Committed", "to": "Done", "expectedRev": 7 }
     // update_fields:    { "fields": { "System.Tags": "a; b" }, "expectedRev": 7 }
+    //                   System.AssignedTo: write "Display Name <account>"; a bare account applies but read-back reports verified=false
     // create_work_item: { "type": "Task", "fields": { "System.Title": "..." }, "parentId": 50,
     //                     "state": "Closed|null", "relations": [{ "kind": "related", "targetId": 12 }] }
     //                     (state: create, then move; relations: links added with the create)
