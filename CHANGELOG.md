@@ -6,6 +6,10 @@ versioning: [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+
+- `item add` takes `--ac`. A requirement type (User Story, PBI) gets it in its acceptance-criteria field; other types
+  get it under "Done when:" in the description, as `start --new` does. A requirement type with no `--ac` gets a
+  warning. Before, `item add` had no way to set criteria and made a story with an empty field and no warning.
 - **The plan contract says how to write `System.AssignedTo`.** A bare account in an `update_fields` action applied, but the read-back compared it with the display name and reported `verified: false`. Write `"Display Name <account>"` (`references/engine-contract.md`).
 - **`sage start` also starts the parents that are still New / To Do.** It moved only the item (and its child Tasks), so a Feature stayed "New" while its Story was in progress. The walk goes up while a parent is in a Proposed state and stops at the first started one. Off with `startWork.startParents: false` (`scripts/lib/start-work.js`, `scripts/lib/config.js`, tests).
 - **A start-work test failed on a Windows clone with CRLF line ends.** It edited the test config with a plain `'workItems:\n'` replace, which did nothing on CRLF files; the match is now `/workItems:\r?\n/` (`tests/start-work.test.js`).

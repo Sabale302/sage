@@ -173,7 +173,13 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (problem && parentRefuses(config)) return { refused: problem, plan: null, type, warnings: [] };
   const parentState = parent && parent.state ? parentStateProblem(parent, states.categoryOf(parent.state, parent.type, snap, config)) : {};
   if (parentState.refused) return { refused: parentState.refused, plan: null, type, warnings: [] };
-  const fields = { 'System.Title': title, 'System.Description': toHtml(description) };
+  // Same rule as start --new: a requirement type keeps its criteria in the AC field, other types under "Done when:".
+  const ac = String(draft.acceptanceCriteria || '').trim();
+  const types = (config.workItems && config.workItems.types) || {};
+  const isRequirement = (types.requirement || []).includes(type);
+  const acWarning = !ac && isRequirement ? 'no acceptance criteria given — add --ac "what done looks like" so reviewers know when it is finished' : null;
+  const fields = { 'System.Title': title, 'System.Description': toHtml(description) + (ac && !isRequirement ? `<p><b>Done when:</b></p>${toHtml(ac)}` : '') };
+  if (ac && isRequirement) fields[config.workItems.fields.acceptanceCriteria] = toHtml(ac);
   const tags = renderTags(cap.tags || [], { tag: draft.tag });
   if (tags.length) fields['System.Tags'] = tags.join('; ');
   const project = (config.azureDevOps && config.azureDevOps.project) || null;
@@ -186,7 +192,7 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
   const action = makeAction({ type: 'create_work_item', payload, evidence: [`requested by the developer: "${title}"${draft.tag ? ` (tag ${draft.tag})` : ''}`],
     confidence: 1, reason: 'new backlog item' });
-  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning].filter(Boolean) };
+  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning, acWarning].filter(Boolean) };
 }
 
 /** A ticket that is already finished or removed cannot be done, dropped or merged. */

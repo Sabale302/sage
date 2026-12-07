@@ -25,7 +25,7 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
 3. **Add.** Draft the title and description in plain words, from what the user said. Do not invent scope.
    If the work is not clear, ask. Then run:
    ```bash
-   sage item add --tag <tag> --title "..." --description "what the work is and why" [--related 12,34] [--parent N] [--area "Project\Area"]
+   sage item add --tag <tag> --title "..." --description "what the work is and why" [--ac "what done looks like"] [--related 12,34] [--parent N] [--area "Project\Area"]
    ```
    The type comes from `capture.typeByTag` (or `--wi-type`). The ticket goes to `capture.iterationPath`
    (default: the project root, so the backlog, not a sprint). The area is `--area`, else `capture.areaPath`,

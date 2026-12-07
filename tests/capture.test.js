@@ -144,7 +144,7 @@ test('item add: parentRule warn warns, refuse stops a missing or wrong-type pare
   assert.equal(noParent.plan, null);
   assert.match(CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Epic' } }, strict).refused, /parent #7 has type Epic/);
   assert.match(CAP.buildAddPlan({ ...d, wiType: 'Feature', tag: null }, strict).refused, /Feature needs a parent of type Epic/);
-  const ok = CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'Feature' } }, strict);
+  const ok = CAP.buildAddPlan({ ...d, acceptanceCriteria: 'Export works', parentId: 7, parentItem: { id: 7, type: 'Feature' } }, strict);
   assert.equal(ok.plan.actions[0].payload.parentId, 7);
   assert.deepEqual(ok.warnings, []);
 });
@@ -692,4 +692,25 @@ test('cli: migrate --execute without "links" writes only the links of created ti
   const second = JSON.parse(sage(['local-backlog', '--migrate', ...base, '--approve', 'links', '--execute', '--format', 'json'], dir).stdout);
   assert.deepEqual(second.links.written.map((l) => [l.id, l.adoId]), [['b-2', 103]]);
   assert.match(fs.readFileSync(file, 'utf8'), /by-tag[\s\S]*- \*\*ado:\*\* #103/);
+});
+
+test('item add: --ac goes in the AC field of a requirement type, with no warning', () => {
+  const s = setup();
+  const { plan, warnings } = CAP.buildAddPlan({ tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.', acceptanceCriteria: 'Export works' }, s.opts);
+  assert.match(plan.actions[0].payload.fields['Microsoft.VSTS.Common.AcceptanceCriteria'], /Export works/);
+  assert.ok(!warnings.some((w) => /no acceptance criteria/.test(w)));
+});
+
+test('item add: a requirement type with no --ac gets a warning', () => {
+  const s = setup();
+  const { warnings } = CAP.buildAddPlan({ tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.' }, s.opts);
+  assert.ok(warnings.some((w) => /no acceptance criteria/.test(w)));
+});
+
+test('item add: --ac on a non-requirement type goes under "Done when:" in the description', () => {
+  const s = setup();
+  const { plan } = CAP.buildAddPlan({ wiType: 'Task', title: 'Bulk export', description: 'Export many accounts at once so support saves time.', acceptanceCriteria: 'Export works' }, s.opts);
+  const f = plan.actions[0].payload.fields;
+  assert.match(f['System.Description'], /Done when:.*Export works/);
+  assert.equal(f['Microsoft.VSTS.Common.AcceptanceCriteria'], undefined);
 });

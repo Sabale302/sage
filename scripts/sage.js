@@ -85,7 +85,7 @@ Commands:
                                  Open tickets that share words with the text (judge by meaning)
   item find --parent N [--wi-type T]
                                  All open children of N, by id (N must exist); --wi-type keeps one type
-  item add --title ".." --description ".." [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
+  item add --title ".." --description ".." [--ac ".."] [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
         [--area "Project\\Area"] New backlog ticket (type from capture.typeByTag; refuses a likely duplicate);
                                  --area overrides capture.areaPath
   item add --extend N --title ".." [--description ..] [--related 1,2]
@@ -562,7 +562,7 @@ async function cmdItem(flags, sub) {
     if (!flags.title) throw new UsageError('item add needs --title "..."');
     const extendId = idFlag(flags, 'extend', false);
     const related = idList(flags, 'related');
-    const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related,
+    const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related, acceptanceCriteria: flags.ac || '',
       parentId: idFlag(flags, 'parent', false), extendId, areaPath: areaFlag(flags) };
     if (extendId && draft.parentId) {
       throw new UsageError(`--parent does not work with --extend (an extend only adds a comment). To move #${extendId}, run: sage item parent --id ${extendId} --parent ${draft.parentId}`);
