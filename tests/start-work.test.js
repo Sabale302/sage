@@ -470,3 +470,14 @@ test('CLI: sage start list, preview, refusal, usage errors', () => {
   assert.equal(sage(['start', ...common, '--id', '111', '--new']).status, 1);
   assert.equal(sage(['start', ...common, '--new', '--title', 'x']).status, 1);
 });
+
+test('create: a Task under a User Story with empty AC warns; an unread AC, or a filled one, does not', () => {
+  const { config, policies } = setup();
+  const ctx = { me: null, iteration: null, snap: { processStates: {} } };
+  const mk = (parentItem) => SW.buildCreatePlan({ ...DRAFT, parentId: 9, parentItem }, ctx, { config, policies, now: H.NOW }).warnings.join('\n');
+  assert.match(mk({ id: 9, type: 'User Story', acceptanceCriteria: '' }), /parent #9 \(User Story\) has no acceptance criteria, so this Task has no "done" to work to; add them to #9 first/);
+  assert.match(mk({ id: 9, type: 'User Story', acceptanceCriteria: '<div>&nbsp;</div>' }), /parent #9 \(User Story\) has no acceptance criteria/);
+  assert.doesNotMatch(mk({ id: 9, type: 'User Story', acceptanceCriteria: '<p>Export works</p>' }), /has no acceptance criteria/);
+  assert.doesNotMatch(mk({ id: 9, type: 'User Story' }), /has no acceptance criteria/);
+  assert.doesNotMatch(mk({ id: 9, type: 'Feature', acceptanceCriteria: '' }), /has no acceptance criteria/);
+});

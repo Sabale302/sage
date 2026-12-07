@@ -16,7 +16,7 @@ const conventional = require('./conventional');
 const gitBranch = require('./git-branch');
 const { escapeHtml, isBlank, textSimilarity } = require('./util');
 const { acFormatProblem } = require('./quality');
-const { parentProblem, parentStateProblem, parentRefuses } = require('./hierarchy');
+const { parentProblem, parentStateProblem, parentRefuses, parentAcProblem } = require('./hierarchy');
 const localBacklog = require('./local-backlog');
 const fs = require('fs');
 const path = require('path');
@@ -265,6 +265,8 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   const parentState = parent && parent.state ? parentStateProblem(parent, states.categoryOf(parent.state, parent.type, ctx.snap, config)) : {};
   if (parentState.refused) throw Object.assign(new Error(parentState.refused), { parentRefused: true });
   if (parentState.warning) warnings.push(parentState.warning);
+  const parentAc = parentAcProblem(type, parent, config);
+  if (parentAc) warnings.push(parentAc);
 
   const action = makeAction({
     type: 'create_work_item',

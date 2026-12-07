@@ -34,4 +34,18 @@ function parentStateProblem(parent, category) {
 /** True when workItems.parentRule is "refuse": a parent problem stops the create. */
 const parentRefuses = (config) => ((config && config.workItems) || {}).parentRule === 'refuse';
 
-module.exports = { parentProblem, parentStateProblem, parentRefuses };
+/**
+ * A warning when a new non-requirement item (Task, Bug) goes under a requirement (User Story, PBI) whose
+ * acceptance criteria are empty: the AC lives on the story, so the new item has no "done" to work to.
+ * Only an AC read from the board counts (a string); a parent read without its fields is not judged.
+ * @returns {string|null}
+ */
+function parentAcProblem(type, parent, config) {
+  if (!parent || parent.readError || typeof parent.acceptanceCriteria !== 'string') return null;
+  const req = (((config && config.workItems) || {}).types || {}).requirement || [];
+  if (req.includes(type) || !req.includes(parent.type)) return null;
+  if (String(parent.acceptanceCriteria).replace(/<[^>]*>|&nbsp;/g, '').trim()) return null;
+  return `parent #${parent.id} (${parent.type}) has no acceptance criteria, so this ${type} has no "done" to work to; add them to #${parent.id} first`;
+}
+
+module.exports = { parentProblem, parentStateProblem, parentRefuses, parentAcProblem };

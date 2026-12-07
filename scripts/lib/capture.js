@@ -18,7 +18,7 @@
 const { makeAction } = require('./analyze/findings');
 const { buildPlan } = require('./plan');
 const states = require('./states');
-const { parentProblem, parentStateProblem, parentRefuses } = require('./hierarchy');
+const { parentProblem, parentStateProblem, parentRefuses, parentAcProblem } = require('./hierarchy');
 const { escapeHtml, stripHtml, textSimilarity, truncate, isoDate, shortHash } = require('./util');
 
 const MAX_PROJECT_ITEMS = 5000;
@@ -192,7 +192,7 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
   const action = makeAction({ type: 'create_work_item', payload, evidence: [`requested by the developer: "${title}"${draft.tag ? ` (tag ${draft.tag})` : ''}`],
     confidence: 1, reason: 'new backlog item' });
-  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning, acWarning].filter(Boolean) };
+  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning, parentAcProblem(type, parent, config), acWarning].filter(Boolean) };
 }
 
 /** A ticket that is already finished or removed cannot be done, dropped or merged. */

@@ -714,3 +714,16 @@ test('item add: --ac on a non-requirement type goes under "Done when:" in the de
   assert.match(f['System.Description'], /Done when:.*Export works/);
   assert.equal(f['Microsoft.VSTS.Common.AcceptanceCriteria'], undefined);
 });
+
+test('item add: a Task under a User Story with empty AC gets a warning; a story with AC, or a story under a Feature, does not', () => {
+  const s = setup();
+  const d = { wiType: 'Task', title: 'Write the export tests', description: 'Cover the happy path and an empty export in unit tests.' };
+  const empty = CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'User Story', state: 'Active', acceptanceCriteria: '<div> </div>' } }, s.opts);
+  assert.ok(empty.plan, 'a warning, not a refusal');
+  assert.match(empty.warnings.join('\n'), /parent #7 \(User Story\) has no acceptance criteria, so this Task has no "done" to work to/);
+  const filled = CAP.buildAddPlan({ ...d, parentId: 7, parentItem: { id: 7, type: 'User Story', state: 'Active', acceptanceCriteria: '<p>Export works</p>' } }, s.opts);
+  assert.doesNotMatch(filled.warnings.join('\n'), /has no acceptance criteria/);
+  const story = CAP.buildAddPlan({ tag: 'feature', title: 'Bulk export', description: d.description, acceptanceCriteria: 'Export works',
+    parentId: 8, parentItem: { id: 8, type: 'Feature', state: 'Active', acceptanceCriteria: '' } }, s.opts);
+  assert.doesNotMatch(story.warnings.join('\n'), /has no acceptance criteria/);
+});
