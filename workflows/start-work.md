@@ -129,6 +129,8 @@ Set in `policies.yaml` → `startWork.approval`:
    ```bash
    sage start --new --wi-type "<Type>" --title "<title>" --description "<desc>" --ac "<done when>" [--parent <N>] [--area "<Project\Area>"] [--local-id <id>]
    ```
+   A Task has no acceptance-criteria field: SAGE writes `--ac` into its description under "Done when:".
+   Do not put the same "Done when" text in `--description` too, or the ticket shows it twice.
    Pass `--area` when the ticket belongs to an area other than the project's default (for example the area
    of its parent). Without it, Azure DevOps uses the default area.
    If the team keeps a local backlog file (`localBacklog.path`) and the work is an item in it, pass

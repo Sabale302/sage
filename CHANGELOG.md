@@ -7,6 +7,9 @@ versioning: [SemVer](https://semver.org/).
 
 ### Fixed
 
+- `workflows/start-work.md` says that `start --new --ac` on a Task goes into the description under "Done when:".
+  Before, it did not say so, and a Task was created with its "Done when" list twice (#8286, 2026-12-08).
+
 - `item add` takes `--ac`. A requirement type (User Story, PBI) gets it in its acceptance-criteria field; other types
   get it under "Done when:" in the description, as `start --new` does. A requirement type with no `--ac` gets a
   warning. Before, `item add` had no way to set criteria and made a story with an empty field and no warning.
