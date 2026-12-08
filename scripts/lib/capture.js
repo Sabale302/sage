@@ -19,6 +19,7 @@ const { makeAction } = require('./analyze/findings');
 const { buildPlan } = require('./plan');
 const states = require('./states');
 const { parentProblem, parentStateProblem, parentRefuses, parentAcProblem } = require('./hierarchy');
+const { acFormatProblem } = require('./quality');
 const { escapeHtml, stripHtml, textSimilarity, truncate, isoDate, shortHash } = require('./util');
 
 const MAX_PROJECT_ITEMS = 5000;
@@ -177,7 +178,9 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   const ac = String(draft.acceptanceCriteria || '').trim();
   const types = (config.workItems && config.workItems.types) || {};
   const isRequirement = (types.requirement || []).includes(type);
-  const acWarning = !ac && isRequirement ? 'no acceptance criteria given — add --ac "what done looks like" so reviewers know when it is finished' : null;
+  const acWarning = !ac && isRequirement ? 'no acceptance criteria given — add --ac "what done looks like" so reviewers know when it is finished'
+    : ac && acFormatProblem(ac, config) ? 'your team writes acceptance criteria as "Given <context>, when <action>, then <outcome>" — this one does not use that form'
+    : null;
   const fields = { 'System.Title': title, 'System.Description': toHtml(description) + (ac && !isRequirement ? `<p><b>Done when:</b></p>${toHtml(ac)}` : '') };
   if (ac && isRequirement) fields[config.workItems.fields.acceptanceCriteria] = toHtml(ac);
   const tags = renderTags(cap.tags || [], { tag: draft.tag });

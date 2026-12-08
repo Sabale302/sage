@@ -173,6 +173,10 @@ test('cli: item add parent refusal is a Stopped report with exit 1 and JSON; --p
   assert.equal(ext.status, 1);
   assert.match(ext.stderr, /--parent does not work with --extend.*sage item parent --id 103 --parent 101/);
   assert.equal(ext.stdout, '', 'a usage error, no report');
+  const extAc = sage(['item', 'add', ...base, '--title', 'More detail', '--extend', '103', '--ac', 'Given a key, when it expires, then it rotates'], dir);
+  assert.equal(extAc.status, 1);
+  assert.match(extAc.stderr, /--ac does not work with --extend/);
+  assert.equal(extAc.stdout, '', 'a usage error, no report');
 });
 
 test('item add --extend: comment + related links, no create', () => {
@@ -699,6 +703,17 @@ test('item add: --ac goes in the AC field of a requirement type, with no warning
   const { plan, warnings } = CAP.buildAddPlan({ tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.', acceptanceCriteria: 'Export works' }, s.opts);
   assert.match(plan.actions[0].payload.fields['Microsoft.VSTS.Common.AcceptanceCriteria'], /Export works/);
   assert.ok(!warnings.some((w) => /no acceptance criteria/.test(w)));
+});
+
+test('item add: --ac not in Given/When/Then gets a warning when the team uses that form (as start --new)', () => {
+  const s = setup({ quality: { acceptanceCriteriaFormat: 'gherkin' } });
+  const d = { tag: 'feature', title: 'Bulk export', description: 'Export many accounts at once so support saves time.' };
+  const free = CAP.buildAddPlan({ ...d, acceptanceCriteria: 'Export works' }, s.opts);
+  assert.ok(free.warnings.some((w) => /Given <context>, when <action>, then <outcome>/.test(w)), JSON.stringify(free.warnings));
+  const gherkin = CAP.buildAddPlan({ ...d, acceptanceCriteria: 'Given 2 accounts, when I export, then the file has 2 rows' }, s.opts);
+  assert.ok(!gherkin.warnings.some((w) => /Given <context>/.test(w)));
+  const task = CAP.buildAddPlan({ ...d, tag: null, wiType: 'Task', acceptanceCriteria: 'Export works' }, s.opts);
+  assert.ok(task.warnings.some((w) => /Given <context>/.test(w)));
 });
 
 test('item add: a requirement type with no --ac gets a warning', () => {

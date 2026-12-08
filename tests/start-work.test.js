@@ -229,6 +229,21 @@ test('start: parents still in a Proposed state start too; config can turn it off
   assert.deepEqual(types((await run(off, { id: 111, opts: { as: 'Dev C' } })).plan), ['update_state']);
 });
 
+test('start: a parent assigned to someone else is left as is, with a warning; my own parent starts', async () => {
+  const s = setup();
+  s.adapter.snapshot.workItems.find((w) => w.id === 111).parentId = 108;
+  s.adapter.snapshot.workItems.find((w) => w.id === 108).assignedTo = 'Dev B <dev-b@example.invalid>';
+  const r = await run(s, { id: 111, opts: { as: 'Dev C' } });
+  assert.ok(r.plan.actions.every((a) => a.workItemId === 111), JSON.stringify(r.plan.actions));
+  assert.match(r.warnings.join('\n'), /parent #108 belongs to Dev B; state left as "New"/);
+
+  const mine = setup();
+  mine.adapter.snapshot.workItems.find((w) => w.id === 111).parentId = 108;
+  mine.adapter.snapshot.workItems.find((w) => w.id === 108).assignedTo = 'Dev C';
+  const r2 = await run(mine, { id: 111, opts: { as: 'Dev C' } });
+  assert.ok(r2.plan.actions.some((a) => a.workItemId === 108 && a.type === 'update_state'));
+});
+
 test('start: a started parent stops the walk (Task 111 under Feature 20 "In Progress")', async () => {
   const r = await run(setup(), { id: 111, opts: { as: 'Dev C' } });
   assert.ok(r.plan.actions.every((a) => a.workItemId === 111));

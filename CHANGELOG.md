@@ -9,6 +9,13 @@ versioning: [SemVer](https://semver.org/).
 
 - `workflows/start-work.md` says that `start --new --ac` on a Task goes into the description under "Done when:".
   Before, it did not say so, and a Task was created with its "Done when" list twice (#8286, 2026-12-08).
+- **`sage start` no longer moves a parent that belongs to someone else.** It moved every Proposed parent (up to 5
+  levels) to the started state with auto approval and no owner check. Now a parent assigned to another person stays
+  as is, with a warning (`scripts/lib/start-work.js`, test; review of #8286, 2026-12-08).
+- `item add --ac` gives the Given/When/Then warning when `quality.acceptanceCriteriaFormat` is `gherkin`, as
+  `start --new` does. Before, it skipped the check (`scripts/lib/capture.js`, test).
+- `item add --extend N --ac ..` stops with a usage error, like `--parent`. Before, it dropped `--ac` with no message
+  (`scripts/sage.js`, test).
 
 - `item add` takes `--ac`. A requirement type (User Story, PBI) gets it in its acceptance-criteria field; other types
   get it under "Done when:" in the description, as `start --new` does. A requirement type with no `--ac` gets a

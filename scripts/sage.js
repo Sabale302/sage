@@ -567,6 +567,9 @@ async function cmdItem(flags, sub) {
     if (extendId && draft.parentId) {
       throw new UsageError(`--parent does not work with --extend (an extend only adds a comment). To move #${extendId}, run: sage item parent --id ${extendId} --parent ${draft.parentId}`);
     }
+    if (extendId && draft.acceptanceCriteria) {
+      throw new UsageError(`--ac does not work with --extend (an extend only adds a comment). Put the criteria in --description, or edit them on #${extendId} on the board.`);
+    }
     if (extendId) {
       const [ext] = await fetch([extendId]);
       draft.extendItem = ext;

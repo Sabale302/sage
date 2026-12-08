@@ -161,6 +161,11 @@ function buildStartPlan(wi, ctx, { config, policies, branch, parents = [], take 
     } else warnings.push(`could not tell which state means "started" for ${wi.type} (${t.reason}); state left as "${wi.state}"`);
   }
   for (const p of parents) {
+    // Start only a parent that is unassigned or mine: a parent of another person is theirs to move.
+    if (p.assignedTo && !(ctx.me && sameName(p.assignedTo, ctx.me.displayName))) {
+      warnings.push(`parent #${p.id} belongs to ${displayOf(p.assignedTo)}; state left as "${p.state}" (ask them to move it)`);
+      continue;
+    }
     const t = states.targetState('workStarted', p.type, ctx.snap, config);
     const pev = [`parent #${p.id} (${p.type}, "${p.state}") of #${wi.id}`];
     if (t.state) {
