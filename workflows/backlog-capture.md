@@ -54,6 +54,7 @@ Report in one line: "extended #N", or "added #N, related #A, #B", or "added #N, 
 | The work is not needed | `sage item drop --id N --reason "why"` | Reason comment, then the removed state |
 | Two tickets are the same work | `sage item merge --keep N --ids A,B` | N gets one comment that copies the title and description of A and B, plus `related` links; A and B get "Merged into #N" and move to the removed state |
 | The ticket sits under the wrong parent | `sage item parent --id N --parent M` | M becomes the parent of N; the old parent link goes in the same update. The type check of `workItems.hierarchy` applies (`workItems.parentRule: refuse` stops a wrong type) |
+| An existing ticket needs its acceptance criteria (or another field) set | write a one-action `update_fields` plan, then `sage apply --plan <file>` (dry run), then `--approve A-001 --execute` | There is no `item` command to edit fields. Obey `quality.acceptanceCriteriaFormat`. After the run, read the ticket back and count the `<li>` items against the plan |
 
 - A ticket that is already finished or removed is refused ("nothing to drop").
 - Drop and merge are the only workflows that may move a ticket to the removed state. They use the plan

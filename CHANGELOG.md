@@ -13,6 +13,9 @@ versioning: [SemVer](https://semver.org/).
 
 ### Fixed
 
+- `workflows/backlog-capture.md` says how to set acceptance criteria (or another field) on an existing ticket: a
+  one-action `update_fields` plan, `sage apply` dry run, then `--execute`, then a read-back `<li>` count. Before, it
+  did not say so, and the AC of #7971 needed a workaround (2026-12-11).
 - **The suggested commit message keeps the case of an acronym.** `commitMessage` made the first letter lowercase,
   so "HOTO runs without Pulse" became "hOTO runs …" (#8296). A description that starts with two capitals now keeps
   its case (`scripts/lib/conventional.js`, test; 2026-12-11).
