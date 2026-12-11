@@ -285,6 +285,19 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   return { plan, warnings };
 }
 
+/** Open, unassigned child Tasks of my open requirements: the next slices nobody has taken yet. */
+async function freeChildTasks(items, ctx, config) {
+  const types = (config.workItems && config.workItems.types) || {};
+  const parentOf = new Map();
+  for (const w of items.filter((x) => (types.requirement || []).includes(x.type))) {
+    for (const r of w.relations || []) if (r.kind === 'child' && !parentOf.has(r.targetId)) parentOf.set(r.targetId, w.id);
+  }
+  const kids = parentOf.size ? await ctx.adapter.getWorkItems([...parentOf.keys()]) : [];
+  return (await openOnly(kids, ctx, config))
+    .filter((t) => (types.task || []).includes(t.type) && !t.assignedTo)
+    .map((t) => ({ id: t.id, title: t.title, state: t.state, parentId: parentOf.get(t.id) }));
+}
+
 /** Developer prefix: --dev wins, then config.startWork.devName, then my display name. */
 function resolveDev(opts, ctx, config) {
   if (opts.dev) return conventional.slugify(opts.dev, 20);
@@ -306,7 +319,8 @@ async function startWork({ adapter, config, policies, snapshot = {}, id = null, 
 
   if (!id && !draft) {
     const items = await listMyOpenItems(ctx, config, { allSprints: opts.allSprints });
-    return { mode: 'list', me: who, sprint, items: items.map((w) => ({ id: w.id, type: w.type, title: w.title, state: w.state, url: w.url || null })) };
+    const freeTasks = await freeChildTasks(items, ctx, config).catch(() => []);
+    return { mode: 'list', me: who, sprint, freeTasks, items: items.map((w) => ({ id: w.id, type: w.type, title: w.title, state: w.state, url: w.url || null })) };
   }
 
   const execOpts = { adapter, policies: startWorkPolicies(policies), approve, execute, snapshot: ctx.snap, config, now };
@@ -432,6 +446,10 @@ function renderStart(r) {
     head('Your open tickets');
     if (!r.items.length) L.push('Nothing open is assigned to you in this sprint. Use `--all-sprints` to look wider, or `--new` to create a ticket.');
     for (const i of r.items) L.push(`- #${i.id} ${i.type} — ${i.title} (${i.state})`);
+    if (r.freeTasks && r.freeTasks.length) {
+      L.push('', '## Free Tasks under your stories (nobody assigned)', '');
+      for (const t of r.freeTasks) L.push(`- #${t.id} Task — ${t.title} (${t.state}, story #${t.parentId})`);
+    }
     L.push('', 'Start one with: `sage start --id <id>` (add `--execute` to actually do it).');
     return L.join('\n') + '\n';
   }

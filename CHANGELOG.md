@@ -5,8 +5,17 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`sage start` (list) shows the free Tasks under your stories.** A new section lists the open, unassigned child
+  Tasks of your open requirements, with the story number. Before, the next slice of an Active story (#8296 under
+  #7972) did not show, and a separate query was needed (`scripts/lib/start-work.js`, test; 2026-12-11).
+
 ### Fixed
 
+- **The suggested commit message keeps the case of an acronym.** `commitMessage` made the first letter lowercase,
+  so "HOTO runs without Pulse" became "hOTO runs …" (#8296). A description that starts with two capitals now keeps
+  its case (`scripts/lib/conventional.js`, test; 2026-12-11).
 - `workflows/start-work.md` says that `start --new --ac` on a Task goes into the description under "Done when:".
   Before, it did not say so, and a Task was created with its "Done when" list twice (#8286, 2026-12-08).
 - **`sage start` no longer moves a parent that belongs to someone else.** It moved every Proposed parent (up to 5

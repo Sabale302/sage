@@ -85,6 +85,8 @@ test('conventional: commit message suggestion and validation', () => {
   const msg = C.commitMessage({ type: 'fix', scope: 'auth', description: 'Login fails when email contains plus sign.', id: 106 });
   assert.equal(msg, 'fix(auth): login fails when email contains plus sign\n\nRefs: AB#106');
   assert.equal(C.commitMessage({ type: 'feat', description: '', id: 1, breaking: true }).split('\n')[0], 'feat!: <description>');
+  assert.equal(C.commitMessage({ type: 'feat', description: 'HOTO runs without Pulse', id: 8296 }).split('\n')[0], 'feat: HOTO runs without Pulse');
+  assert.equal(C.commitMessage({ type: 'feat', description: 'A user can sign in', id: 2 }).split('\n')[0], 'feat: a user can sign in');
   const v = C.validateCommitMessage(msg);
   assert.deepEqual([v.valid, v.type, v.scope, v.breaking], [true, 'fix', 'auth', false]);
   assert.equal(C.validateCommitMessage('feat(api)!: drop v1').breaking, true);
@@ -136,6 +138,18 @@ test('start: list mode shows only my open items in the current sprint', async ()
   const none = await run(setup(), { opts: { as: 'Nobody Here' } });
   assert.equal(none.items.length, 0);
   assert.match(SW.renderStart(none), /Nothing open is assigned to you/);
+});
+
+test('start: list mode shows free child Tasks under my stories, not owned or closed ones', async () => {
+  const s = setup();
+  const wis = s.adapter.snapshot.workItems;
+  wis.push({ ...wis.find((w) => w.id === 111), id: 120, title: 'Next slice nobody took', assignedTo: null, relations: [{ kind: 'parent', targetId: 103 }] });
+  wis.push({ ...wis.find((w) => w.id === 111), id: 121, title: 'Closed slice', state: 'Done', assignedTo: null, relations: [{ kind: 'parent', targetId: 103 }] });
+  wis.find((w) => w.id === 103).relations.push({ kind: 'child', targetId: 120 }, { kind: 'child', targetId: 121 }, { kind: 'child', targetId: 110 });
+  const r = await run(s, { opts: { as: 'Dev C' } });
+  assert.deepEqual(r.freeTasks, [{ id: 120, title: 'Next slice nobody took', state: 'To Do', parentId: 103 }], 'Done #121 and Dev B #110 are left out');
+  assert.match(SW.renderStart(r), /## Free Tasks under your stories[\s\S]*#120 Task — Next slice nobody took \(To Do, story #103\)/);
+  assert.doesNotMatch(SW.renderStart(await run(setup(), { opts: { as: 'Dev C' } })), /Free Tasks/);
 });
 
 test('start: in-progress task already mine -> no board change, no comment by default', async () => {

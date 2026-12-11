@@ -74,7 +74,8 @@ function branchName({ type, id, title, dev }, config) {
 /** Suggested commit message. scope optional; description defaults to the work-item title. */
 function commitMessage({ type, scope, description, id, breaking = false }) {
   const desc = String(description || '').trim().replace(/\s+/g, ' ');
-  const first = desc ? desc[0].toLowerCase() + desc.slice(1) : '<description>';
+  const keepCase = /^[A-Z]{2}/.test(desc); // an acronym such as HOTO or API keeps its case
+  const first = desc ? (keepCase ? desc : desc[0].toLowerCase() + desc.slice(1)) : '<description>';
   const header = `${type}${scope ? `(${scope})` : ''}${breaking ? '!' : ''}: ${first.replace(/\.$/, '')}`;
   return `${header}\n\nRefs: AB#${id}`;
 }
