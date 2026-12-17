@@ -177,6 +177,68 @@ test('cli: item add parent refusal is a Stopped report with exit 1 and JSON; --p
   assert.equal(extAc.status, 1);
   assert.match(extAc.stderr, /--ac does not work with --extend/);
   assert.equal(extAc.stdout, '', 'a usage error, no report');
+  const extSec = sage(['item', 'add', ...base, '--title', 'More detail', '--extend', '103', '--section-steps', 'Open the page'], dir);
+  assert.equal(extSec.status, 1);
+  assert.match(extSec.stderr, /--section-\* flags do not work with --extend/);
+  assert.equal(extSec.stdout, '', 'a usage error, no report');
+});
+
+// ---------------------------------------------------------------- body templates (capture.bodyTemplates)
+
+const BODY_TEMPLATES = {
+  bodyTemplates: {
+    Bug: { field: 'Microsoft.VSTS.TCM.ReproSteps', sections: ['Steps', 'Expected', 'Actual', 'Environment'] },
+    'Product Backlog Item': { sections: ['Context', 'Scope', 'Out of scope'] },
+  },
+};
+
+test('item add: a body template writes the headings; a Bug body also goes to Repro Steps', () => {
+  const s = setup({ capture: BODY_TEMPLATES });
+  const sections = { steps: 'Open Settings.\n\nClick Save.', expected: 'The change is saved.', actual: 'A blank page.', environment: 'Chrome 131, staging' };
+  const { plan, warnings } = CAP.buildAddPlan({ tag: 'bug', title: 'Save shows a blank page', sections }, s.opts);
+  const f = plan.actions[0].payload.fields;
+  assert.equal(f['System.Description'],
+    '<p><b>Steps</b></p><p>Open Settings.</p><p>Click Save.</p><p><b>Expected</b></p><p>The change is saved.</p>' +
+    '<p><b>Actual</b></p><p>A blank page.</p><p><b>Environment</b></p><p>Chrome 131, staging</p>');
+  assert.equal(f['Microsoft.VSTS.TCM.ReproSteps'], f['System.Description'], 'the Bug form shows Repro Steps; find and audit read the Description');
+  assert.deepEqual(warnings, []);
+});
+
+test('item add: body template — description first, missing sections warn, unknown or short ones stop', () => {
+  const s = setup({ capture: BODY_TEMPLATES });
+  const draft = { tag: 'feature', title: 'Bulk export', description: 'Support asked for it.', sections: { context: 'Support exports accounts one at a time today.' } };
+  const { plan, warnings } = CAP.buildAddPlan(draft, s.opts);
+  const f = plan.actions[0].payload.fields;
+  assert.match(f['System.Description'], /^<p>Support asked for it\.<\/p><p><b>Context<\/b><\/p>/);
+  assert.equal(Object.keys(f).filter((k) => /ReproSteps/.test(k)).length, 0, 'no field: only the Description');
+  assert.match(warnings.join('\n'), /not given, so they are left out: --section-scope, --section-out-of-scope/);
+  assert.throws(() => CAP.buildAddPlan({ ...draft, sections: { ...draft.sections, steps: 'x' } }, s.opts),
+    /--section-steps: not a section of the "Product Backlog Item" template\. Its sections are: --section-context, --section-scope, --section-out-of-scope/);
+  assert.throws(() => CAP.buildAddPlan({ tag: 'feature', title: 'x', sections: { scope: 'tiny' } }, s.opts), /description of at least 30 characters is required \(the template sections/);
+  // A type without a template refuses section flags instead of dropping the text.
+  assert.throws(() => CAP.buildAddPlan({ tag: 'chore', title: 'x', description: 'a description that is long enough to pass', sections: { goal: 'y' } }, s.opts),
+    /"Task" has no body template/);
+  // A type without a template and no sections: the description as before.
+  const plain = CAP.buildAddPlan({ tag: 'chore', title: 'Tidy logs', description: 'Remove the old debug lines from the logs.' }, s.opts);
+  assert.equal(plain.plan.actions[0].payload.fields['System.Description'], '<p>Remove the old debug lines from the logs.</p>');
+});
+
+test('body template: --section-<slug> flags, case-insensitive type, config validation', () => {
+  const BT = require('../scripts/lib/body-template');
+  assert.deepEqual(BT.sectionFlags({ title: 't', 'section-out-of-scope': 'No PDF.', 'section-': 'x', section: 'y' }), { 'out-of-scope': 'No PDF.' });
+  assert.equal(BT.slugOf('Out of scope'), 'out-of-scope');
+  assert.equal(BT.templateFor('bug', { capture: BODY_TEMPLATES }).field, 'Microsoft.VSTS.TCM.ReproSteps');
+  assert.equal(BT.templateFor('Task', { capture: BODY_TEMPLATES }), null);
+  assert.deepEqual(BT.validateBodyTemplates(BODY_TEMPLATES.bodyTemplates), []);
+  assert.deepEqual(BT.validateBodyTemplates(undefined), []);
+  const errs = BT.validateBodyTemplates({ A: { sections: [] }, B: { sections: ['Scope', 'scope'] }, C: { sections: ['X'], field: 'Repro Steps' }, D: 'x' });
+  assert.equal(errs.length, 4, errs.join('\n'));
+  assert.match(errs.join('\n'), /A"\]\.sections must be a non-empty list/);
+  assert.match(errs.join('\n'), /two sections give the same flag --section-scope/);
+  assert.match(errs.join('\n'), /C"\]\.field must be a field reference name/);
+  const { validate } = require('../scripts/lib/config');
+  const s = setup({ capture: { bodyTemplates: { Bug: { sections: 'Steps' } } } });
+  assert.match(validate(s.config, s.policies).errors.join('\n'), /capture\.bodyTemplates\["Bug"\]\.sections must be a non-empty list/);
 });
 
 test('item add --extend: comment + related links, no create', () => {

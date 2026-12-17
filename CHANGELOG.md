@@ -7,6 +7,12 @@ versioning: [SemVer](https://semver.org/).
 
 ### Added
 
+- **Ticket body templates (`capture.bodyTemplates`).** A work item type can have fixed body sections. `item add`
+  and `start --new` take one `--section-<slug>` flag per section and write the headings, so every ticket of that
+  type has the same structure and the agent does not read or write a template. With `field` (for example
+  `Microsoft.VSTS.TCM.ReproSteps`), the body also goes to that field, so a Bug shows its text on the form; the
+  Description always gets it, for `item find` and the description checks. A missing section warns; an unknown
+  one stops (`scripts/lib/body-template.js`, `capture.js`, `start-work.js`, `config.js`, `sage.js`, tests; 2026-12-17).
 - **`sage start` (list) shows the free Tasks under your stories.** A new section lists the open, unassigned child
   Tasks of your open requirements, with the story number. Before, the next slice of an Active story (#8296 under
   #7972) did not show, and a separate query was needed (`scripts/lib/start-work.js`, test; 2026-12-11).

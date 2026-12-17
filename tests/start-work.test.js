@@ -353,6 +353,21 @@ test('create: requirement ACs use their own field; missing parts produce warning
   assert.throws(() => SW.buildCreatePlan({ title: 'x' }, ctx, { config, policies }), /type is required/);
 });
 
+test('create: a body template (capture.bodyTemplates) writes the sections; a Task keeps "Done when"', () => {
+  const { config: base, policies } = setup();
+  const config = { ...base, capture: { ...base.capture, bodyTemplates: { Task: { sections: ['Goal'] }, Bug: { field: 'Microsoft.VSTS.TCM.ReproSteps', sections: ['Steps', 'Actual'] } } } };
+  const ctx = { me: null, iteration: null, snap: { processStates: {} } };
+  const task = SW.buildCreatePlan({ type: 'Task', title: 'Rotate keys', sections: { goal: 'Rotate the signing keys before they expire.' }, acceptanceCriteria: 'New keys are live.' },
+    ctx, { config, policies, now: H.NOW });
+  assert.equal(task.plan.actions[0].payload.fields['System.Description'],
+    '<p><b>Goal</b></p><p>Rotate the signing keys before they expire.</p><p><b>Done when:</b></p><p>New keys are live.</p>');
+  const bug = SW.buildCreatePlan({ type: 'Bug', title: 'Blank page', sections: { steps: 'Open Settings, change the name, then click Save.' } }, ctx, { config, policies, now: H.NOW });
+  const f = bug.plan.actions[0].payload.fields;
+  assert.equal(f['Microsoft.VSTS.TCM.ReproSteps'], f['System.Description']);
+  assert.match(bug.warnings.join('\n'), /left out: --section-actual/);
+  assert.throws(() => SW.buildCreatePlan({ type: 'Task', title: 'x', sections: { goal: 'short' } }, ctx, { config, policies }), /description of at least/);
+});
+
 test('create: parentRule warn warns, refuse stops a missing or wrong-type parent', async () => {
   const { config, policies } = setup();
   const ctx = { me: null, iteration: null, snap: { processStates: {} } };

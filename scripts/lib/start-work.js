@@ -16,6 +16,7 @@ const conventional = require('./conventional');
 const gitBranch = require('./git-branch');
 const { escapeHtml, isBlank, textSimilarity } = require('./util');
 const { acFormatProblem } = require('./quality');
+const { renderBody, DESCRIPTION_FIELD } = require('./body-template');
 const { parentProblem, parentStateProblem, parentRefuses, parentAcProblem } = require('./hierarchy');
 const localBacklog = require('./local-backlog');
 const fs = require('fs');
@@ -242,22 +243,28 @@ function buildCreatePlan(draft, ctx, { config, policies, noSprint = false, now =
   const warnings = [];
   if (!type) throw new Error('a work-item type is required (--wi-type Task|Bug|"Product Backlog Item"|...)');
   if (isBlank(title)) throw new Error('a title is required (--title "...")');
+  const toHtml = (s) => String(s).split(/\r?\n\r?\n/).filter((p) => p.trim()).map((p) => `<p>${escapeHtml(p.trim())}</p>`).join('');
+  // capture.bodyTemplates: the type's fixed sections (--section-<slug>); without a template, the description as is.
+  const body = renderBody({ type, description, sections: draft.sections }, config, toHtml);
   const minDesc = ((policies && policies.thresholds) || {}).minDescriptionLength || 30;
-  if (String(description).trim().length < minDesc) {
-    throw new Error(`a description of at least ${minDesc} characters is required (--description "what the work is and why"). ` +
+  if (body.text.length < minDesc) {
+    const what = body.template ? 'the template sections (--section-*)' : '--description "what the work is and why"';
+    throw new Error(`a description of at least ${minDesc} characters is required (${what}). ` +
       'If the work is not clear, ask the user — do not invent one.');
   }
+  warnings.push(...body.warnings);
   const types = (config.workItems && config.workItems.types) || {};
   const isRequirement = (types.requirement || []).includes(type);
-  const toHtml = (s) => String(s).split(/\r?\n\r?\n/).filter((p) => p.trim()).map((p) => `<p>${escapeHtml(p.trim())}</p>`).join('');
   const fields = { 'System.Title': String(title).trim() };
-  let desc = description ? toHtml(description) : '';
+  let desc = body.html;
   if (!isBlank(acceptanceCriteria)) {
     if (isRequirement) fields[config.workItems.fields.acceptanceCriteria] = toHtml(acceptanceCriteria);
     else desc += `<p><b>Done when:</b></p>${toHtml(acceptanceCriteria)}`;
   } else if (isRequirement) warnings.push('no acceptance criteria given — add "what done looks like" so reviewers know when it is finished');
   if (acFormatProblem(acceptanceCriteria, config)) warnings.push('your team writes acceptance criteria as "Given <context>, when <action>, then <outcome>" — this one does not use that form');
   if (desc) fields['System.Description'] = desc;
+  // The body always goes in the Description too, so `item find` and the description checks still read it.
+  if (desc && body.field !== DESCRIPTION_FIELD) fields[body.field] = desc;
   if (ctx.me && (ctx.me.displayName || ctx.me.uniqueName)) fields['System.AssignedTo'] = assignValue(ctx.me);
   else warnings.push('could not tell who you are, so the new ticket will be unassigned (pass --as "<your name>")');
   const sw = config.startWork || {};

@@ -20,6 +20,7 @@ const { buildPlan } = require('./plan');
 const states = require('./states');
 const { parentProblem, parentStateProblem, parentRefuses, parentAcProblem } = require('./hierarchy');
 const { acFormatProblem } = require('./quality');
+const { renderBody, DESCRIPTION_FIELD } = require('./body-template');
 const { escapeHtml, stripHtml, textSimilarity, truncate, isoDate, shortHash } = require('./util');
 
 const MAX_PROJECT_ITEMS = 5000;
@@ -162,12 +163,15 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
     ];
     return { plan: planOf(actions, 'backlog-add', { policies, snap, now }), type: null, warnings: [] };
   }
+  const type = typeFor(draft.tag, draft.wiType, cap);
+  // capture.bodyTemplates: the type's fixed sections (--section-<slug>); without a template, the description as is.
+  const body = renderBody({ type, description, sections: draft.sections }, config, toHtml);
   const minDesc = (policies.thresholds && policies.thresholds.minDescriptionLength) || 30;
-  if (description.length < minDesc) {
-    throw new Error(`a description of at least ${minDesc} characters is required (--description "what the work is and why"). ` +
+  if (body.text.length < minDesc) {
+    const what = body.template ? 'the template sections (--section-*)' : '--description "what the work is and why"';
+    throw new Error(`a description of at least ${minDesc} characters is required (${what}). ` +
       'If the work is not clear, ask the user — do not invent one.');
   }
-  const type = typeFor(draft.tag, draft.wiType, cap);
   const parent = draft.parentId ? draft.parentItem || { id: draft.parentId } : null;
   const problem = parentProblem(type, parent, config);
   // A refusal is a normal "Stopped" report (exit 1, also for --format json), not a usage error.
@@ -181,7 +185,10 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   const acWarning = !ac && isRequirement ? 'no acceptance criteria given — add --ac "what done looks like" so reviewers know when it is finished'
     : ac && acFormatProblem(ac, config) ? 'your team writes acceptance criteria as "Given <context>, when <action>, then <outcome>" — this one does not use that form'
     : null;
-  const fields = { 'System.Title': title, 'System.Description': toHtml(description) + (ac && !isRequirement ? `<p><b>Done when:</b></p>${toHtml(ac)}` : '') };
+  const bodyHtml = body.html + (ac && !isRequirement ? `<p><b>Done when:</b></p>${toHtml(ac)}` : '');
+  // The body always goes in the Description too, so `item find` and the description checks still read it.
+  const fields = { 'System.Title': title, 'System.Description': bodyHtml };
+  if (body.field !== DESCRIPTION_FIELD) fields[body.field] = bodyHtml;
   if (ac && isRequirement) fields[config.workItems.fields.acceptanceCriteria] = toHtml(ac);
   const tags = renderTags(cap.tags || [], { tag: draft.tag });
   if (tags.length) fields['System.Tags'] = tags.join('; ');
@@ -195,7 +202,7 @@ function buildAddPlan(draft, { config, policies, snap = {}, now = new Date() }) 
   if (related.length) payload.relations = related.map((t) => ({ kind: 'related', targetId: t }));
   const action = makeAction({ type: 'create_work_item', payload, evidence: [`requested by the developer: "${title}"${draft.tag ? ` (tag ${draft.tag})` : ''}`],
     confidence: 1, reason: 'new backlog item' });
-  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning, parentAcProblem(type, parent, config), acWarning].filter(Boolean) };
+  return { plan: planOf([action], 'backlog-add', { policies, snap, now }), type, warnings: [problem, parentState.warning, parentAcProblem(type, parent, config), acWarning, ...body.warnings].filter(Boolean) };
 }
 
 /** A ticket that is already finished or removed cannot be done, dropped or merged. */

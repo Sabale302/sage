@@ -190,6 +190,16 @@ capture:
   areaPath: null                  # null = the project default
   findLimit: 10                   # how many candidates `item find` lists
   findMinSimilarity: 0.15         # 0..1 word overlap below which a ticket is not a candidate
+  bodyTemplates: {}               # fixed body sections for each work item type. `item add` and `start --new` take
+                                  # one --section-<slug> flag per section ("Out of scope" → --section-out-of-scope)
+                                  # and write the headings. field (optional) also gets the body; the Description
+                                  # always does. Example:
+                                  #   bodyTemplates:
+                                  #     User Story:
+                                  #       sections: [Context, Scope, Out of scope]
+                                  #     Bug:
+                                  #       field: Microsoft.VSTS.TCM.ReproSteps
+                                  #       sections: [Steps, Expected, Actual, Environment]
 
 # Optional folders of work notes (markdown). A note that mentions a ticket (AB#123 or its local id) and has an
 # "Outcome" / "Result" / "Summary" section feeds the closing comment on that ticket.

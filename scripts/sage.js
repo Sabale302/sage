@@ -18,6 +18,7 @@ const { makeAction } = require('./lib/analyze/findings');
 const { doctor } = require('./lib/doctor');
 const { startWork, renderStart, gatherContext, ensureStates, findDuplicates } = require('./lib/start-work');
 const capture = require('./lib/capture');
+const { sectionFlags } = require('./lib/body-template');
 const migrate = require('./lib/local-backlog-migrate');
 const wikiPages = require('./lib/wiki-pages');
 const localBacklog = require('./lib/local-backlog');
@@ -88,6 +89,9 @@ Commands:
   item add --title ".." --description ".." [--ac ".."] [--tag feature | --wi-type T] [--related 1,2] [--parent N] [--force]
         [--area "Project\\Area"] New backlog ticket (type from capture.typeByTag; refuses a likely duplicate);
                                  --area overrides capture.areaPath
+        [--section-<name> ".."]  A type with capture.bodyTemplates takes one flag per section in place of
+                                 (or after) --description, e.g. --section-steps; the engine writes the headings
+                                 (also for start --new)
   item add --extend N --title ".." [--description ..] [--related 1,2]
                                  Add the detail to an existing ticket as a comment instead
   item done --id N [--note "outcome"]      Outcome comment + completion state
@@ -342,7 +346,7 @@ async function cmdStart(flags) {
     const parentId = flags.parent !== undefined ? parseInt(flags.parent, 10) : null;
     if (flags.parent !== undefined && (!Number.isInteger(parentId) || parentId <= 0)) throw new UsageError('--parent must be a work item number');
     draft = { type: flags['wi-type'], title: flags.title, description: flags.description || '', acceptanceCriteria: flags.ac || '', parentId,
-      areaPath: areaFlag(flags) };
+      areaPath: areaFlag(flags), sections: sectionFlags(flags) };
   }
   const snapshot = flags.snapshot ? readJson(flags.snapshot, 'snapshot') : {};
   const { adapter, method, reason } = await createAdapter(loaded.config, loaded.validation, { snapshot });
@@ -563,7 +567,10 @@ async function cmdItem(flags, sub) {
     const extendId = idFlag(flags, 'extend', false);
     const related = idList(flags, 'related');
     const draft = { tag: flags.tag || null, title: flags.title, description: flags.description || '', wiType: flags['wi-type'] || null, related, acceptanceCriteria: flags.ac || '',
-      parentId: idFlag(flags, 'parent', false), extendId, areaPath: areaFlag(flags) };
+      parentId: idFlag(flags, 'parent', false), extendId, areaPath: areaFlag(flags), sections: sectionFlags(flags) };
+    if (extendId && Object.keys(draft.sections).length) {
+      throw new UsageError(`--section-* flags do not work with --extend (an extend only adds a comment). Put the text in --description.`);
+    }
     if (extendId && draft.parentId) {
       throw new UsageError(`--parent does not work with --extend (an extend only adds a comment). To move #${extendId}, run: sage item parent --id ${extendId} --parent ${draft.parentId}`);
     }
@@ -584,7 +591,7 @@ async function cmdItem(flags, sub) {
     }
     if (!extendId && !built.refused) {
       const open = await openItems();
-      report.candidates = capture.findCandidates(`${draft.title} ${draft.description}`, open, { isOpen: () => true, cfg: { ...config.capture, findLimit: 5 } });
+      report.candidates = capture.findCandidates([draft.title, draft.description, ...Object.values(draft.sections)].join(' '), open, { isOpen: () => true, cfg: { ...config.capture, findLimit: 5 } });
       const dups = findDuplicates(draft.title, open, policies);
       if (dups.length && !flags.force) report.refused = `this looks like an existing ticket (#${dups[0].id} "${dups[0].title}"). Extend it with --extend ${dups[0].id}, or pass --force to create anyway.`;
     }

@@ -27,6 +27,10 @@ show the actions, then `--approve <ids> --execute` after the user says yes.
    ```bash
    sage item add --tag <tag> --title "..." --description "what the work is and why" [--ac "what done looks like"] [--related 12,34] [--parent N] [--area "Project\Area"]
    ```
+   When the type has a body template (`capture.bodyTemplates`), pass one `--section-<slug> "text"` per section
+   (for example `--section-steps`), not headings in `--description`. The engine writes the headings, and with
+   `field` (for example a Bug's Repro Steps) it writes the body there too. The preview warns about each section
+   that was not given: ask the user for it, or leave it out. Do not invent the text.
    The type comes from `capture.typeByTag` (or `--wi-type`). The ticket goes to `capture.iterationPath`
    (default: the project root, so the backlog, not a sprint). The area is `--area`, else `capture.areaPath`,
    else the project's default area. The preview shows the draft (type, title, parent, iteration, area, tags,

@@ -35,6 +35,7 @@ SAGE is read-only by default and never writes without your explicit approval.
 | Given / When / Then | `quality.acceptanceCriteriaFormat: gherkin` | Backlog checks and new tickets use "Given …, when …, then …" acceptance criteria |
 | Local backlog file | `localBacklog.path: docs/backlog.md` | `sage local-backlog` compares the file with the board; `sage local-backlog --sync` moves linked tickets forward to the file's status (with approval); `sage start --local-id B-12` links an item to its ticket; `sage local-backlog --migrate` moves the whole file to the board one time (links, creates the missing tickets, with approval) |
 | Backlog capture | `capture.typeByTag` (tag → work item type), `capture.tags`, `capture.iterationPath` | `/sage backlog add …` creates the ticket with the right type and tags in the backlog, not in a sprint |
+| Ticket body templates | `capture.bodyTemplates` (type → `sections`, optional `field`) | Every new ticket of a type has the same sections; the agent passes `--section-<slug>` text and the engine writes the headings (a Bug's body can also go to Repro Steps) |
 | Work notes | `notes.dirs: [docs/sessions]` | The closing comment on a ticket is drafted from the "Outcome" section of the newest note that mentions it |
 
 ## Architecture (summary)

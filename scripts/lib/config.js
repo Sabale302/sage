@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const yaml = require('./yaml');
 const { deepMerge } = require('./util');
+const { validateBodyTemplates } = require('./body-template');
 
 const SKILL_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -123,6 +124,9 @@ const DEFAULT_CONFIG = {
     areaPath: null,             // null = the project default
     findLimit: 10,              // how many candidates `item find` lists
     findMinSimilarity: 0.15,    // 0..1 word overlap below which a ticket is not a candidate
+    // Fixed body sections for each work item type: { 'Bug': { sections: ['Steps', ...], field: 'Microsoft.VSTS.TCM.ReproSteps' } }.
+    // `item add` / `start --new` take --section-<slug> per section; field (optional) also gets the body. See lib/body-template.js.
+    bodyTemplates: {},
   },
   // Optional folders of work notes (markdown) whose outcome sections feed the closing comment on a ticket.
   notes: { dirs: [], maxFiles: 500 },
@@ -324,6 +328,7 @@ function validate(config, policies) {
   const cap = config.capture || {};
   if (cap.typeByTag && (typeof cap.typeByTag !== 'object' || Array.isArray(cap.typeByTag))) errors.push('capture.typeByTag must be a map of tag → work item type');
   if (cap.tags && !Array.isArray(cap.tags)) errors.push('capture.tags must be a list of tag templates');
+  errors.push(...validateBodyTemplates(cap.bodyTemplates));
   const allow = (policies.protected || {}).allowTransitionTo;
   if (allow !== undefined && allow !== null && (typeof allow !== 'object' || Array.isArray(allow) || Object.values(allow).some((v) => !Array.isArray(v)))) {
     errors.push('protected.allowTransitionTo must be a map of plan module → list of states');
